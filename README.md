@@ -149,7 +149,7 @@ missing verses. Partial translations are supported.
 - [x] Strict complete Arabic dataset importer and provenance storage
 - [x] Tanzil Uthmani text-file importer and license provenance
 - [ ] Import a Tanzil source file and independently verify the resulting database
-- [ ] Chichewa translation import
+- [x] QuranEnc Chichewa translation importer and 6,236-reference validation
 - [ ] Explicit audio-to-Surah mapping and playback integration
 - [x] Translation edition listing and text search
 - [ ] Translation edition selection when multiple translators are installed
