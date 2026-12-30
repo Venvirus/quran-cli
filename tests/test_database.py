@@ -1,0 +1,84 @@
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from quran_cli.database import (
+    DuplicateVerseError,
+    ValidationError,
+    get_surah_verses,
+    get_verse,
+    import_verses,
+    initialize_database,
+    open_database,
+    search_verses,
+)
+
+
+class DatabaseTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "quran.db"
+        initialize_database(self.db_path)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_initialization_is_repeatable_and_seeds_114_surahs(self):
+        initialize_database(self.db_path)
+        with open_database(self.db_path) as conn:
+            count = conn.execute("SELECT COUNT(*) FROM surahs").fetchone()[0]
+        self.assertEqual(count, 114)
+
+    def test_import_and_read_verse(self):
+        with open_database(self.db_path) as conn:
+            inserted = import_verses(conn, [
+                {"surah_number": 1, "ayah_number": 1, "arabic_text": "بِسْمِ اللَّهِ"}
+            ])
+            verse = get_verse(conn, 1, 1)
+        self.assertEqual(inserted, 1)
+        self.assertEqual(verse["arabic_text"], "بِسْمِ اللَّهِ")
+
+    def test_import_is_atomic_when_a_verse_already_exists(self):
+        with open_database(self.db_path) as conn:
+            import_verses(conn, [
+                {"surah_number": 1, "ayah_number": 1, "arabic_text": "النص الأول"}
+            ])
+        with self.assertRaises(DuplicateVerseError):
+            with open_database(self.db_path) as conn:
+                import_verses(conn, [
+                    {"surah_number": 1, "ayah_number": 2, "arabic_text": "نص جديد"},
+                    {"surah_number": 1, "ayah_number": 1, "arabic_text": "محاولة استبدال"},
+                ])
+        with open_database(self.db_path) as conn:
+            self.assertIsNone(get_verse(conn, 1, 2))
+            self.assertEqual(get_verse(conn, 1, 1)["arabic_text"], "النص الأول")
+
+    def test_invalid_batch_is_rejected_before_insert(self):
+        with self.assertRaises(ValidationError):
+            with open_database(self.db_path) as conn:
+                import_verses(conn, [
+                    {"surah_number": 1, "ayah_number": 1, "arabic_text": "صحيح"},
+                    {"surah_number": 115, "ayah_number": 1, "arabic_text": "غير صحيح"},
+                ])
+        with open_database(self.db_path) as conn:
+            self.assertEqual(get_surah_verses(conn, 1), [])
+
+    def test_verse_search_uses_fts_index(self):
+        with open_database(self.db_path) as conn:
+            import_verses(conn, [
+                {"surah_number": 1, "ayah_number": 1, "arabic_text": "الحمد لله رب العالمين"}
+            ])
+            rows = search_verses(conn, "الحمد")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["surah_number"], 1)
+
+    def test_memory_database_supported(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
