@@ -13,7 +13,6 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
 from typing import Any
 
 from .database import DatabaseError, ValidationError, connect, initialize_database
@@ -253,7 +252,7 @@ def import_quranenc_translation(
             [
                 (row["surah_number"], row["ayah_number"], LANGUAGE_CODE,
                  TRANSLATOR, row["text"], SOURCE_NAME, SOURCE_URL,
-                 "QuranEnc terms of republication (see source page)", source_detail)
+                 "QuranEnc republication terms (not an SPDX license; see source page)", source_detail)
                 for row in verses
             ],
         )
@@ -309,7 +308,6 @@ def main(argv: list[str] | None = None) -> int:
         conn = connect(args.database)
         try:
             count = import_quranenc_translation(conn, metadata, verses)
-            conn.commit()
             integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
             fk_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
             stored = conn.execute(
@@ -323,6 +321,13 @@ def main(argv: list[str] | None = None) -> int:
                    WHERE t.language_code=? AND t.translator=? AND t.source_name=?""",
                 (LANGUAGE_CODE, TRANSLATOR, SOURCE_NAME),
             ).fetchone()[0]
+            if integrity != "ok" or fk_errors or stored != 6236 or footnotes != 6236:
+                raise DatabaseError(
+                    f"Verification failed before commit: integrity={integrity}, "
+                    f"foreign_key_errors={len(fk_errors)}, translations={stored}, "
+                    f"footnotes={footnotes}."
+                )
+            conn.commit()
         except Exception:
             conn.rollback()
             raise
