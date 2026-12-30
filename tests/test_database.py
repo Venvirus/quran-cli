@@ -85,6 +85,32 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual((rows[0]["surah_number"], rows[0]["ayah_number"]), (1, 1))
         self.assertEqual(verse["arabic_text"], original)
 
+
+    def test_v2_database_migrates_provenance_table(self):
+        legacy_path = Path(self.temp_dir.name) / "legacy-v2.db"
+        conn = sqlite3.connect(legacy_path)
+        conn.execute("PRAGMA user_version = 2")
+        conn.commit()
+        conn.close()
+
+        initialize_database(legacy_path)
+        with open_database(legacy_path) as conn:
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            source_table = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='content_sources'"
+            ).fetchone()
+        self.assertEqual(version, 3)
+        self.assertIsNotNone(source_table)
+
+    def test_import_preserves_exact_source_text(self):
+        original = "  الْحَمْدُ لِلَّهِ  "
+        with open_database(self.db_path) as conn:
+            import_verses(conn, [
+                {"surah_number": 1, "ayah_number": 1, "arabic_text": original}
+            ])
+            verse = get_verse(conn, 1, 1)
+        self.assertEqual(verse["arabic_text"], original)
+
     def test_memory_database_supported(self):
         conn = sqlite3.connect(":memory:")
         conn.row_factory = sqlite3.Row
