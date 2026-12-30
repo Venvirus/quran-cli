@@ -62,7 +62,7 @@ def _request_json(url: str, timeout: float = 30.0, attempts: int = 3) -> Any:
 
 def fetch_metadata(timeout: float = 30.0) -> dict[str, Any]:
     """Fetch the current QuranEnc edition metadata rather than guessing its version."""
-    url = f"{API_BASE}/translations/list/nya/?localization=en"
+    url = f"{API_BASE}/translations/list/?localization=en"
     payload = _request_json(url, timeout=timeout)
     editions = payload.get("translations") if isinstance(payload, dict) else None
     if not isinstance(editions, list):
