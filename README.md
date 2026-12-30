@@ -48,6 +48,7 @@ player remains available while the new data layer is built.
 - **Storage:** local SQLite database; no hosted database service is required.
 
 See [database architecture](docs/database.md),
+[Tanzil import guide](docs/tanzil-import.md),
 [Arabic dataset import format](docs/arabic-import.md),
 [translation import format](docs/translation-import.md), and
 [reader CLI guide](docs/reader-cli.md).
@@ -83,19 +84,29 @@ python -m quran_cli search "الحمد"
 These commands show only imported content. A newly initialized database
 contains Surah slots but no Quran verse text.
 
-### Import a complete Arabic dataset
+### Import the Tanzil Uthmani Arabic text
 
-The strict importer expects a complete 6,236-Ayah dataset with source,
-edition, license and attribution metadata:
+Download the **Uthmani** edition in **Text (with aya numbers)** format from
+[Tanzil's official download page](https://tanzil.net/download/), then import
+that unchanged UTF-8 file:
+
+```bash
+python -m quran_cli.import_tanzil path/to/tanzil-uthmani.txt
+```
+
+The importer validates all 114 Surahs and 6,236 Ayahs, preserves the source
+verse text, and stores Tanzil's full attribution and license notice in SQLite.
+Read [the Tanzil import guide](docs/tanzil-import.md) and [Tanzil's text
+license](https://tanzil.net/docs/text_license) before redistribution.
+
+The generic JSON importer remains available for other verified editions:
 
 ```bash
 python -m quran_cli.import_arabic path/to/arabic-quran.json
 ```
 
-It rejects missing or duplicate Ayahs and refuses to mix or overwrite an
-existing Arabic dataset. See [Arabic import format](docs/arabic-import.md).
-The repository does not bundle Quran text; verify the source and redistribution
-permission before importing or distributing any dataset.
+It requires source, edition, license and attribution metadata and refuses to
+mix or overwrite an existing Arabic dataset. See [Arabic import format](docs/arabic-import.md).
 
 ### Import a translation
 
@@ -129,7 +140,8 @@ missing verses. Partial translations are supported.
 - [x] Translation JSON import format and validation
 - [x] Initial read, Surah-list and Arabic-search CLI commands
 - [x] Strict complete Arabic dataset importer and provenance storage
-- [ ] Import and independently verify an authorized Arabic Quran text dataset
+- [x] Tanzil Uthmani text-file importer and license provenance
+- [ ] Import a Tanzil source file and independently verify the resulting database
 - [ ] Chichewa translation import
 - [ ] Explicit audio-to-Surah mapping and playback integration
 - [ ] Translation search and selection
