@@ -69,3 +69,35 @@ def test_invalid_search_limit(tmp_path, capsys):
     db = prepared_db(tmp_path)
     assert main(["--database", str(db), "search", "الله", "--limit", "0"]) == 1
     assert "Search limit" in capsys.readouterr().err
+
+
+def test_translation_list_shows_imported_edition(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "translation", "list"]) == 0
+    output = capsys.readouterr().out
+    assert "nya" in output
+    assert "Test Translator" in output
+    assert "Test Source" in output
+    assert "1" in output
+
+
+def test_translation_search_returns_matching_verse(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main([
+        "--database", str(db), "translation", "search", "akudalitseni",
+        "--language", "nya",
+    ]) == 0
+    output = capsys.readouterr().out
+    assert "1:1" in output
+    assert "Mawu akudalitseni" in output
+    assert "Test Translator" in output
+
+
+def test_translation_search_no_match_and_invalid_limit(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "translation", "search", "missing"]) == 0
+    assert "No matching" in capsys.readouterr().out
+    assert main([
+        "--database", str(db), "translation", "search", "word", "--limit", "0",
+    ]) == 2
+    assert "Search limit" in capsys.readouterr().err
