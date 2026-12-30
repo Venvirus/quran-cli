@@ -36,13 +36,13 @@ From the repository root:
 
 ```bash
 python -m quran_cli init
-python -m quran_cli.import_tanzil /path/to/the-downloaded-tanzil-file.txt
+python -m quran_cli.import_tanzil /path/to/the-downloaded-tanzil-file.txt --confirm-uthmani
 ```
 
 To use a different database:
 
 ```bash
-python -m quran_cli.import_tanzil /path/to/tanzil.txt --database data/tanzil.db
+python -m quran_cli.import_tanzil /path/to/tanzil.txt --database data/tanzil.db --confirm-uthmani
 ```
 
 The importer requires all 114 Surahs and the standard 6,236-Ayah numbering
@@ -50,10 +50,14 @@ distribution. It rejects duplicate, missing, out-of-range, blank, or malformed
 records. It stores the Tanzil source, edition, license terms, and full
 copyright notice in the database provenance table.
 
-The importer does not alter verse text. Search normalization is stored in a
-separate SQLite field and is never substituted for the canonical displayed
-text. The database import is atomic; use a new, empty database for a different
-edition.
+The importer requires the explicit `--confirm-uthmani` acknowledgement because
+it cannot infer the selected text type from the row structure alone. It does
+not alter verse text. Search normalization is stored in a separate SQLite
+field and is never substituted for the canonical displayed text. Because
+Tanzil prohibits changing its text, obtain clarification from Tanzil before
+redistributing a prebuilt database that also contains a derived normalized
+search field. The database import is atomic; use a new, empty database for a
+different edition.
 
 ## 3. Attribution and redistribution
 
