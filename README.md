@@ -48,6 +48,7 @@ player remains available while the new data layer is built.
 - **Storage:** local SQLite database; no hosted database service is required.
 
 See [database architecture](docs/database.md),
+[Arabic dataset import format](docs/arabic-import.md),
 [translation import format](docs/translation-import.md), and
 [reader CLI guide](docs/reader-cli.md).
 
@@ -82,6 +83,20 @@ python -m quran_cli search "الحمد"
 These commands show only imported content. A newly initialized database
 contains Surah slots but no Quran verse text.
 
+### Import a complete Arabic dataset
+
+The strict importer expects a complete 6,236-Ayah dataset with source,
+edition, license and attribution metadata:
+
+```bash
+python -m quran_cli.import_arabic path/to/arabic-quran.json
+```
+
+It rejects missing or duplicate Ayahs and refuses to mix or overwrite an
+existing Arabic dataset. See [Arabic import format](docs/arabic-import.md).
+The repository does not bundle Quran text; verify the source and redistribution
+permission before importing or distributing any dataset.
+
 ### Import a translation
 
 After importing and verifying the Arabic verse dataset, prepare a UTF-8 JSON
@@ -113,7 +128,8 @@ missing verses. Partial translations are supported.
 - [x] SQLite schema foundation
 - [x] Translation JSON import format and validation
 - [x] Initial read, Surah-list and Arabic-search CLI commands
-- [ ] Complete verified Arabic Quran text dataset
+- [x] Strict complete Arabic dataset importer and provenance storage
+- [ ] Import and independently verify an authorized Arabic Quran text dataset
 - [ ] Chichewa translation import
 - [ ] Explicit audio-to-Surah mapping and playback integration
 - [ ] Translation search and selection
