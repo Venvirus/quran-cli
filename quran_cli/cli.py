@@ -115,6 +115,63 @@ def command_search(args) -> int:
     return 0
 
 
+def command_translation_list(args) -> int:
+    with open_database(args.database) as conn:
+        rows = conn.execute(
+            """
+            SELECT language_code, translator, source_name,
+                   COUNT(*) AS verse_count
+            FROM translations
+            GROUP BY language_code, translator, source_name
+            ORDER BY language_code, translator, source_name
+            """
+        ).fetchall()
+    if not rows:
+        print("No translations have been imported.")
+        return 0
+    print("LANGUAGE  VERSES  TRANSLATOR / SOURCE")
+    for row in rows:
+        print(
+            f"{row['language_code']:<8}  {row['verse_count']:>6}  "
+            f"{row['translator']} / {row['source_name']}"
+        )
+    return 0
+
+
+def command_translation_search(args) -> int:
+    if not args.query.strip():
+        print("Translation search query cannot be empty.", file=sys.stderr)
+        return 2
+    if not 1 <= args.limit <= 500:
+        print("Search limit must be between 1 and 500.", file=sys.stderr)
+        return 2
+    sql = """
+        SELECT surah_number, ayah_number, language_code, translator,
+               source_name, text
+        FROM translations
+        WHERE text LIKE ? ESCAPE '\\'
+    """
+    params = [f"%{args.query.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')}%"]
+    if args.language:
+        sql += " AND language_code=?"
+        params.append(args.language)
+    sql += " ORDER BY surah_number, ayah_number, language_code LIMIT ?"
+    params.append(args.limit)
+    with open_database(args.database) as conn:
+        rows = conn.execute(sql, params).fetchall()
+    if not rows:
+        print("No matching imported translation text found.")
+        return 0
+    for row in rows:
+        print(
+            f"{row['surah_number']}:{row['ayah_number']} "
+            f"[{row['language_code']} — {row['translator']} / {row['source_name']}]"
+        )
+        print(row["text"])
+        print()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="quran",
@@ -148,6 +205,24 @@ def build_parser() -> argparse.ArgumentParser:
     search_parser.add_argument("--limit", type=int, default=20)
     search_parser.set_defaults(handler=command_search)
 
+    translation_parser = commands.add_parser(
+        "translation", help="list and search imported translations"
+    )
+    translation_commands = translation_parser.add_subparsers(
+        dest="translation_action", required=True
+    )
+    translation_list_parser = translation_commands.add_parser(
+        "list", help="list imported translation editions"
+    )
+    translation_list_parser.set_defaults(handler=command_translation_list)
+    translation_search_parser = translation_commands.add_parser(
+        "search", help="search imported translation text"
+    )
+    translation_search_parser.add_argument("query")
+    translation_search_parser.add_argument("--language", help="filter by language code")
+    translation_search_parser.add_argument("--limit", type=int, default=20)
+    translation_search_parser.set_defaults(handler=command_translation_search)
+
     return parser
 
 
@@ -156,7 +231,6 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command != "init":
-            # A missing database is initialized with an empty, correctly versioned schema.
             initialize_database(args.database)
         return args.handler(args)
     except (DatabaseError, ValidationError, OSError) as exc:
