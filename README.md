@@ -24,9 +24,9 @@ is a partial audio collection, not a complete Quran text dataset. Audio track
 IDs are not Quran Surah numbers; use the explicit Surah mapping in the source
 metadata.
 
-The offline SQLite foundation and translation JSON importer are being developed
-on the `feature/offline-quran-database` branch. The original player remains
-available while the new data layer is built.
+The offline SQLite foundation, translation JSON importer and initial reader CLI
+are being developed on the `feature/offline-quran-database` branch. The original
+player remains available while the new data layer is built.
 
 ## Current player features
 
@@ -47,8 +47,40 @@ available while the new data layer is built.
 - **Audio:** media files and metadata remain separate from Quran text.
 - **Storage:** local SQLite database; no hosted database service is required.
 
-See [database architecture](docs/database.md) and
-[translation import format](docs/translation-import.md).
+See [database architecture](docs/database.md),
+[translation import format](docs/translation-import.md), and
+[reader CLI guide](docs/reader-cli.md).
+
+### First reader commands
+
+Initialize the database and list the 114 Surah slots:
+
+```bash
+python -m quran_cli init
+python -m quran_cli surah list
+```
+
+Read an imported verse or Surah:
+
+```bash
+python -m quran_cli read 1:1
+python -m quran_cli surah read 1
+```
+
+Display a translation that has been imported into the database:
+
+```bash
+python -m quran_cli read 1:1 --language nya
+```
+
+Search imported Arabic verse text:
+
+```bash
+python -m quran_cli search "الحمد"
+```
+
+These commands show only imported content. A newly initialized database
+contains Surah slots but no Quran verse text.
 
 ### Import a translation
 
@@ -80,10 +112,11 @@ missing verses. Partial translations are supported.
 
 - [x] SQLite schema foundation
 - [x] Translation JSON import format and validation
+- [x] Initial read, Surah-list and Arabic-search CLI commands
 - [ ] Complete verified Arabic Quran text dataset
 - [ ] Chichewa translation import
 - [ ] Explicit audio-to-Surah mapping and playback integration
-- [ ] Read and search CLI commands
+- [ ] Translation search and selection
 - [ ] Additional translations and Tafsir
 - [ ] Hadith collections and search
 - [ ] Offline dataset packaging and integrity checks
