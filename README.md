@@ -75,6 +75,13 @@ Display a translation that has been imported into the database:
 python -m quran_cli read 1:1 --language nya
 ```
 
+List available translation editions and search their text:
+
+```bash
+python -m quran_cli translation list
+python -m quran_cli translation search "mercy" --language nya
+```
+
 Search imported Arabic verse text:
 
 ```bash
@@ -144,7 +151,8 @@ missing verses. Partial translations are supported.
 - [ ] Import a Tanzil source file and independently verify the resulting database
 - [ ] Chichewa translation import
 - [ ] Explicit audio-to-Surah mapping and playback integration
-- [ ] Translation search and selection
+- [x] Translation edition listing and text search
+- [ ] Translation edition selection when multiple translators are installed
 - [ ] Additional translations and Tafsir
 - [ ] Hadith collections and search
 - [ ] Offline dataset packaging and integrity checks
