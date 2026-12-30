@@ -91,7 +91,7 @@ Download the **Uthmani** edition in **Text (with aya numbers)** format from
 that unchanged UTF-8 file:
 
 ```bash
-python -m quran_cli.import_tanzil path/to/tanzil-uthmani.txt
+python -m quran_cli.import_tanzil path/to/tanzil-uthmani.txt --confirm-uthmani
 ```
 
 The importer validates all 114 Surahs and 6,236 Ayahs, preserves the source
