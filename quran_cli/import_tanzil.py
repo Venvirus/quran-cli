@@ -109,6 +109,10 @@ def main(argv: list[str] | None = None) -> int:
         description="Import an unchanged Tanzil Uthmani text export into SQLite."
     )
     parser.add_argument("text_file", help="Tanzil 'Text (with aya numbers)' UTF-8 file")
+    parser.add_argument(
+        "--confirm-uthmani", action="store_true", required=True,
+        help="Confirm that the downloaded Tanzil text type selected was Uthmani.",
+    )
     parser.add_argument("--database", default="data/quran.db",
                         help="SQLite database path (default: data/quran.db)")
     args = parser.parse_args(argv)
