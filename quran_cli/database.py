@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterable, Iterator, Mapping, Any
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 DEFAULT_DATABASE = Path("data") / "quran.db"
 
 
@@ -221,6 +221,37 @@ def initialize_database(database: str | Path = DEFAULT_DATABASE) -> Path | str:
             )
             conn.execute("INSERT INTO verse_fts(verse_fts) VALUES ('rebuild')")
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        elif version == 2:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS content_sources (
+                    dataset_key TEXT PRIMARY KEY,
+                    edition TEXT NOT NULL,
+                    source_name TEXT NOT NULL,
+                    source_url TEXT NOT NULL,
+                    license TEXT NOT NULL,
+                    attribution TEXT NOT NULL,
+                    text_type TEXT NOT NULL,
+                    imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS content_sources (
+                dataset_key TEXT PRIMARY KEY,
+                edition TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                source_url TEXT NOT NULL,
+                license TEXT NOT NULL,
+                attribution TEXT NOT NULL,
+                text_type TEXT NOT NULL,
+                imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
     return database if isinstance(database, str) else Path(database)
 
 
@@ -282,7 +313,7 @@ def import_verses(
         if key in seen:
             raise ValidationError(f"Duplicate verse in import batch: {surah}:{ayah}")
         seen.add(key)
-        rows.append((surah, ayah, text.strip()))
+        rows.append((surah, ayah, text))
 
     try:
         conn.execute("SAVEPOINT import_verses")
