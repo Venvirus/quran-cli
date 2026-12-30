@@ -149,10 +149,9 @@ def command_translation_search(args) -> int:
         SELECT surah_number, ayah_number, language_code, translator,
                source_name, text
         FROM translations
-        WHERE text LIKE ? ESCAPE '\\'
+        WHERE instr(text, ?) > 0
     """
-    escaped_query = args.query.replace("\\\\", "\\\\\\\\").replace("%", "\\\\%").replace("_", "\\\\_")
-    params = [f"%{escaped_query}%"]
+    params = [args.query]
     if args.language:
         sql += " AND language_code=?"
         params.append(args.language)
