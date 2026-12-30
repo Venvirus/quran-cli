@@ -7,6 +7,7 @@ from quran_cli.import_arabic import EXPECTED_AYAH_COUNTS, validate_arabic_datase
 from quran_cli.import_tanzil import (
     TANZIL_ATTRIBUTION,
     load_tanzil_txt,
+    main,
 )
 
 
