@@ -5,86 +5,106 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Quran-CLI%20Player-0d9488?style=for-the-badge"/>
   <img src="https://img.shields.io/badge/Terminal-Powered-black?style=for-the-badge"/>
-  <img src="https://img.shields.io/badge/Status-Active-success?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/Status-Development-success?style=for-the-badge"/>
 </p>
 
 <br/>
 
-<h1 align="center">🕌 Quran CLI Player</h1>
+<h1 align="center">🕌 Quran CLI</h1>
 
 <p align="center">
-A lightweight and elegant Qur’an audio player designed for the terminal,  
-focused on performance, clarity, and a smooth listening experience.
+An offline-first Quran, translation, Tafsir and Hadith command-line application
+for Linux and Termux.
 </p>
 
+## Project status
 
-## Features
+The existing player includes a collection of 72 Chichewa audio entries. This
+is a partial audio collection, not a complete Quran text dataset. Audio track
+IDs are not Quran Surah numbers; use the explicit Surah mapping in the source
+metadata.
 
-- 🎧 72 Surahs (Chichewa audio collection)  
-- 🔄 Autoplay next Surah  
-- ⏯️ Pause and resume playback    
-- ⚡ Lightweight and fast  
-- 🖥️ Built for Termux and Linux environments  
-- 🔊 High-quality audio playback using `mpv`  
+The offline SQLite foundation and translation JSON importer are being developed
+on the `feature/offline-quran-database` branch. The original player remains
+available while the new data layer is built.
 
+## Current player features
 
-## Scope
+- Chichewa audio collection (72 entries)
+- Autoplay next track
+- Pause and resume playback
+- Terminal interface
+- Audio playback using `mpv`
+- Linux and Termux support
 
-This version currently supports **72 Surahs (Chichewa)**.  
-Full Qur’an (114 Surahs) support will be added in future updates.
+## Offline data architecture
 
+- **Arabic Quran text:** separate canonical verse records, to be populated from
+  a complete, verified source.
+- **Translations:** separate verse-level records with language, translator,
+  source, license and attribution metadata.
+- **Tafsir and Hadith:** separate data models; no invented text or grading.
+- **Audio:** media files and metadata remain separate from Quran text.
+- **Storage:** local SQLite database; no hosted database service is required.
+
+See [database architecture](docs/database.md) and
+[translation import format](docs/translation-import.md).
+
+### Import a translation
+
+After importing and verifying the Arabic verse dataset, prepare a UTF-8 JSON
+file using the documented `quran-cli.translation` format, then run:
+
+```bash
+python -m quran_cli.import_translation path/to/translation.json
+```
+
+The importer checks verse references, rejects duplicate entries and preserves
+source/attribution metadata. It does not scrape, translate, or silently invent
+missing verses. Partial translations are supported.
 
 ## Controls
 
-- ↑ / ↓ → Navigate Surahs  
-- ENTER → Play selected Surah  
-- SPACE → Pause / Resume  
-- n → Next Surah  
-- q → Quit  
+- ↑ / ↓ → Navigate tracks
+- ENTER → Play selected track
+- SPACE → Pause / Resume
+- n → Next track
+- q → Quit
 
+## Dependencies
 
-## Architecture
-
-- UI Layer → Terminal-based interface  
-- Audio Engine → mpv for playback  
-- Data Source → JSON-based Surah list  
-- Control System → Real-time command handling  
-
-
-## Quick Start
-
-1. Clone the repository  
-2. Install dependencies (Python + mpv)  
-3. Run the application using the main script  
-
+- Python 3
+- `mpv` for audio playback
 
 ## Roadmap
 
-- Supports only 72 Surah
-– Arabic – Chichewa Recitation   
-- Offline download mode  
-- Mobile application support  
-- Streaming and cloud integration  
+- [x] SQLite schema foundation
+- [x] Translation JSON import format and validation
+- [ ] Complete verified Arabic Quran text dataset
+- [ ] Chichewa translation import
+- [ ] Explicit audio-to-Surah mapping and playback integration
+- [ ] Read and search CLI commands
+- [ ] Additional translations and Tafsir
+- [ ] Hadith collections and search
+- [ ] Offline dataset packaging and integrity checks
 
+## Data integrity and licensing
+
+Religious text must come from verifiable sources. Every imported translation
+must retain its source and attribution details. Confirm redistribution rights
+before bundling datasets or audio in releases. Missing Surahs or Ayahs remain
+marked unavailable; they are never filled with guessed content.
 
 ## Contributing
 
-Contributions are welcome. Areas of improvement include:
+Contributions are welcome, especially verified datasets with clear source,
+edition, license and attribution information; tests; Linux/Termux compatibility
+improvements; and accessibility improvements.
 
-- UI/UX enhancements  
-- Performance optimization  
-- Feature expansion  
-- Audio quality improvements 
-- Multiple reciters
-– Full 114 Surah support
-
-
-
-## 🤲 Acknowledgment
+## Acknowledgment
 
 > “And whoever does good, it is for his own soul…”  
-> — Qur’an 45:15  
-
+> — Qur’an 45:15
 
 <p align="center">
 <b>Built with intention. Designed for impact. 🕌</b>
