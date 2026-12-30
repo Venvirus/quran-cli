@@ -49,3 +49,9 @@ def test_load_tanzil_txt_accepts_utf8_bom_and_crlf(tmp_path):
     path.write_bytes("\ufeff1|1|بِسْمِ اللَّهِ\r\n".encode("utf-8"))
     payload = load_tanzil_txt(path)
     assert payload["verses"][0]["arabic_text"] == "بِسْمِ اللَّهِ"
+
+
+def test_tanzil_cli_requires_explicit_uthmani_confirmation():
+    with pytest.raises(SystemExit) as exc:
+        main(["does-not-need-to-exist.txt"])
+    assert exc.value.code == 2
