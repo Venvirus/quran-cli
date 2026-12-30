@@ -54,5 +54,13 @@ python -m quran_cli --database /path/to/quran.db surah list
 - A newly initialized database contains 114 Surah metadata slots but no verse text.
 - Reading a missing verse reports that it is unavailable.
 - Translation display requires an imported translation and its language code.
-- Search currently covers Arabic verse text only; translation search is a later task.
+- Arabic search uses SQLite FTS5. Translation search uses literal substring matching and can be filtered by language.
+
+List imported translation editions and search their text:
+
+```bash
+python -m quran_cli translation list
+python -m quran_cli translation search "love"
+python -m quran_cli translation search "mercy" --language nya --limit 10
+```
 - Search uses FTS5 query syntax, so punctuation and operators may need quoting or simplification.
