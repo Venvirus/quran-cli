@@ -22,9 +22,13 @@ quran-cli/
   and audio metadata.
 - Verse imports are validated and atomic. Existing verses are never silently
   overwritten.
-- FTS5 indexes a normalized Arabic search field. Harakat and tatweel are removed from the search representation so unvocalized queries can match vocalized text; the original `arabic_text` is preserved unchanged. Schema version 2 migrates existing version 1 databases and rebuilds the index.
-- Source, license, and attribution fields are included for translated and
-  explanatory content. Populate them from the provider's actual metadata.
+- FTS5 indexes a normalized Arabic search field. Harakat and tatweel are removed from the search representation so unvocalized queries can match vocalized text; the original `arabic_text` is preserved unchanged. Schema version 2 migrates version 1 databases and rebuilds the index.
+- Schema version 3 adds `content_sources` for Arabic dataset edition, provider,
+  source URL, license, attribution and text type. Existing version 2 databases
+  are upgraded automatically.
+- Arabic dataset imports require all 114 Surahs and 6,236 contiguous Ayahs.
+  This validates structure and numbering, not the religious correctness of a
+  source edition; independent verification remains necessary.
 
 ## Quick start
 
