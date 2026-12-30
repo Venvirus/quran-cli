@@ -73,6 +73,18 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["surah_number"], 1)
 
+    def test_arabic_search_ignores_harakat_and_preserves_source_text(self):
+        original = "الْحَمْدُ لِلَّهِ"
+        with open_database(self.db_path) as conn:
+            import_verses(conn, [
+                {"surah_number": 1, "ayah_number": 1, "arabic_text": original}
+            ])
+            rows = search_verses(conn, "الحمد")
+            verse = get_verse(conn, 1, 1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["surah_number"], rows[0]["ayah_number"]), (1, 1))
+        self.assertEqual(verse["arabic_text"], original)
+
     def test_memory_database_supported(self):
         conn = sqlite3.connect(":memory:")
         conn.row_factory = sqlite3.Row
