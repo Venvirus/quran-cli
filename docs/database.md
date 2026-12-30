@@ -22,7 +22,7 @@ quran-cli/
   and audio metadata.
 - Verse imports are validated and atomic. Existing verses are never silently
   overwritten.
-- FTS5 indexes Arabic verse text for local search.
+- FTS5 indexes a normalized Arabic search field. Harakat and tatweel are removed from the search representation so unvocalized queries can match vocalized text; the original `arabic_text` is preserved unchanged. Schema version 2 migrates existing version 1 databases and rebuilds the index.
 - Source, license, and attribution fields are included for translated and
   explanatory content. Populate them from the provider's actual metadata.
 
