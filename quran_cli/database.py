@@ -6,11 +6,12 @@ religious content; callers must provide datasets they are authorized to use.
 from __future__ import annotations
 
 import sqlite3
+import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterable, Iterator, Mapping, Any
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 DEFAULT_DATABASE = Path("data") / "quran.db"
 
 
@@ -24,6 +25,19 @@ class ValidationError(DatabaseError, ValueError):
 
 class DuplicateVerseError(DatabaseError):
     """Raised when an import attempts to overwrite an existing verse."""
+
+
+def normalize_arabic_for_search(text: str) -> str:
+    """Remove Arabic vowel marks and tatweel for search only.
+
+    The canonical Arabic text is retained byte-for-byte in arabic_text and is
+    never replaced by this normalized search representation.
+    """
+    normalized = unicodedata.normalize("NFC", text)
+    return "".join(
+        char for char in normalized
+        if char != "\u0640" and unicodedata.category(char) != "Mn"
+    )
 
 
 def connect(database: str | Path = DEFAULT_DATABASE) -> sqlite3.Connection:
@@ -77,6 +91,7 @@ def initialize_database(database: str | Path = DEFAULT_DATABASE) -> Path | str:
                     surah_number INTEGER NOT NULL REFERENCES surahs(surah_number),
                     ayah_number INTEGER NOT NULL CHECK (ayah_number > 0),
                     arabic_text TEXT NOT NULL CHECK (length(trim(arabic_text)) > 0),
+                    search_text TEXT NOT NULL DEFAULT '',
                     UNIQUE (surah_number, ayah_number)
                 );
 
@@ -144,24 +159,24 @@ def initialize_database(database: str | Path = DEFAULT_DATABASE) -> Path | str:
                     ON hadith_entries(collection_id, hadith_reference);
 
                 CREATE VIRTUAL TABLE IF NOT EXISTS verse_fts USING fts5(
-                    arabic_text,
+                    search_text,
                     content='verses',
                     content_rowid='id'
                 );
 
                 CREATE TRIGGER IF NOT EXISTS verses_ai AFTER INSERT ON verses BEGIN
-                    INSERT INTO verse_fts(rowid, arabic_text)
-                    VALUES (new.id, new.arabic_text);
+                    INSERT INTO verse_fts(rowid, search_text)
+                    VALUES (new.id, new.search_text);
                 END;
                 CREATE TRIGGER IF NOT EXISTS verses_ad AFTER DELETE ON verses BEGIN
-                    INSERT INTO verse_fts(verse_fts, rowid, arabic_text)
-                    VALUES ('delete', old.id, old.arabic_text);
+                    INSERT INTO verse_fts(verse_fts, rowid, search_text)
+                    VALUES ('delete', old.id, old.search_text);
                 END;
-                CREATE TRIGGER IF NOT EXISTS verses_au AFTER UPDATE OF arabic_text ON verses BEGIN
-                    INSERT INTO verse_fts(verse_fts, rowid, arabic_text)
-                    VALUES ('delete', old.id, old.arabic_text);
-                    INSERT INTO verse_fts(rowid, arabic_text)
-                    VALUES (new.id, new.arabic_text);
+                CREATE TRIGGER IF NOT EXISTS verses_au AFTER UPDATE OF arabic_text, search_text ON verses BEGIN
+                    INSERT INTO verse_fts(verse_fts, rowid, search_text)
+                    VALUES ('delete', old.id, old.search_text);
+                    INSERT INTO verse_fts(rowid, search_text)
+                    VALUES (new.id, new.search_text);
                 END;
                 """
             )
@@ -169,6 +184,42 @@ def initialize_database(database: str | Path = DEFAULT_DATABASE) -> Path | str:
                 "INSERT OR IGNORE INTO surahs (surah_number) VALUES (?)",
                 ((number,) for number in range(1, 115)),
             )
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        elif version == 1:
+            # Upgrade existing databases without discarding their canonical text.
+            conn.execute("DROP TRIGGER IF EXISTS verses_ai")
+            conn.execute("DROP TRIGGER IF EXISTS verses_ad")
+            conn.execute("DROP TRIGGER IF EXISTS verses_au")
+            conn.execute("DROP TABLE IF EXISTS verse_fts")
+            conn.execute("ALTER TABLE verses ADD COLUMN search_text TEXT NOT NULL DEFAULT ''")
+            existing = conn.execute("SELECT id, arabic_text FROM verses").fetchall()
+            conn.executemany(
+                "UPDATE verses SET search_text=? WHERE id=?",
+                ((normalize_arabic_for_search(row["arabic_text"]), row["id"])
+                 for row in existing),
+            )
+            conn.executescript(
+                """
+                CREATE VIRTUAL TABLE verse_fts USING fts5(
+                    search_text, content='verses', content_rowid='id'
+                );
+                CREATE TRIGGER verses_ai AFTER INSERT ON verses BEGIN
+                    INSERT INTO verse_fts(rowid, search_text)
+                    VALUES (new.id, new.search_text);
+                END;
+                CREATE TRIGGER verses_ad AFTER DELETE ON verses BEGIN
+                    INSERT INTO verse_fts(verse_fts, rowid, search_text)
+                    VALUES ('delete', old.id, old.search_text);
+                END;
+                CREATE TRIGGER verses_au AFTER UPDATE OF arabic_text, search_text ON verses BEGIN
+                    INSERT INTO verse_fts(verse_fts, rowid, search_text)
+                    VALUES ('delete', old.id, old.search_text);
+                    INSERT INTO verse_fts(rowid, search_text)
+                    VALUES (new.id, new.search_text);
+                END;
+                """
+            )
+            conn.execute("INSERT INTO verse_fts(verse_fts) VALUES ('rebuild')")
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     return database if isinstance(database, str) else Path(database)
 
@@ -236,8 +287,9 @@ def import_verses(
     try:
         conn.execute("SAVEPOINT import_verses")
         conn.executemany(
-            "INSERT INTO verses (surah_number, ayah_number, arabic_text) VALUES (?, ?, ?)",
-            rows,
+            "INSERT INTO verses (surah_number, ayah_number, arabic_text, search_text) VALUES (?, ?, ?, ?)",
+            [(surah, ayah, text, normalize_arabic_for_search(text))
+             for surah, ayah, text in rows],
         )
         conn.execute("RELEASE SAVEPOINT import_verses")
     except sqlite3.IntegrityError as exc:
@@ -295,7 +347,7 @@ def search_verses(
             WHERE verse_fts MATCH ?
             ORDER BY rank LIMIT ?
             """,
-            (query.strip(), limit),
+            (normalize_arabic_for_search(query.strip()), limit),
         ).fetchall()
     except sqlite3.OperationalError as exc:
         raise ValidationError(
