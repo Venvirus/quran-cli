@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import os
 import sqlite3
+import sys
 import tempfile
 from contextlib import closing
 import urllib.error
@@ -85,11 +86,33 @@ def _count(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> int:
     return int(conn.execute(sql, params).fetchone()[0])
 
 
+def _confirm_content_terms(accept_terms: bool) -> None:
+    """Require explicit confirmation before downloading third-party content."""
+    if accept_terms:
+        return
+
+    if not sys.stdin.isatty():
+        raise ValidationError(
+            "Content terms have not been accepted. Review the Tanzil, QuranEnc, "
+            "and HadeethEnc terms, then rerun with --accept-content-terms."
+        )
+
+    print("\nBefore downloading content, review the providers and their terms:")
+    print("  Tanzil Project: https://tanzil.net/docs/text_license")
+    print("  QuranEnc: https://quranenc.com")
+    print("  HadeethEnc: https://hadeethenc.com")
+    print("The CLI preserves imported source text and stores provider attribution.")
+    answer = input("Have you reviewed and accepted the applicable content terms? [y/N]: ")
+    if answer.strip().lower() not in {"y", "yes"}:
+        raise ValidationError("Setup cancelled. No content was downloaded.")
+
+
 def install(
     database: str | Path, timeout: float = 45.0, *, accept_terms: bool = False
 ) -> dict[str, int | str]:
     """Fetch, validate, and atomically install missing datasets into one DB."""
     database = Path(database).expanduser()
+    print("[1/4] Preparing the local database...")
     initialize_database(database)
 
     with tempfile.TemporaryDirectory(prefix="quran-cli-setup-") as temp_dir:
@@ -106,6 +129,13 @@ def install(
                 "SELECT COUNT(*) FROM hadith_entries he JOIN hadith_collections hc ON hc.id=he.collection_id WHERE hc.collection_key='hadeethenc-en'",
             )
 
+            needs_download = (
+                arabic_count == 0 or translation_count == 0 or hadith_count == 0
+            )
+            if needs_download:
+                _confirm_content_terms(accept_terms)
+
+            print("[2/4] Checking and downloading missing content...")
             arabic_payload = None
             if arabic_count == 0:
                 print("Downloading verified Uthmani Quran text from Tanzil...")
@@ -146,6 +176,7 @@ def install(
                 )
 
             # All network downloads and source-format checks finish before writes.
+            print("[3/4] Validating source data and importing content...")
             conn.execute("SAVEPOINT first_run_setup")
             try:
                 if arabic_payload is not None:
@@ -166,6 +197,7 @@ def install(
                 else:
                     imported = (hadith_count, 0, 0)
 
+                print("[4/4] Checking database integrity and imported record counts...")
                 integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
                 foreign_key_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
                 final_arabic = _count(conn, "SELECT COUNT(*) FROM verses")
