@@ -102,7 +102,10 @@ def _confirm_content_terms(accept_terms: bool) -> None:
     print("  QuranEnc: https://quranenc.com")
     print("  HadeethEnc: https://hadeethenc.com")
     print("The CLI preserves imported source text and stores provider attribution.")
-    answer = input("Have you reviewed and accepted the applicable content terms? [y/N]: ")
+    try:
+        answer = input("Have you reviewed and accepted the applicable content terms? [y/N]: ")
+    except EOFError as exc:
+        raise ValidationError("Setup cancelled. No content was downloaded.") from exc
     if answer.strip().lower() not in {"y", "yes"}:
         raise ValidationError("Setup cancelled. No content was downloaded.")
 
