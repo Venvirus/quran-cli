@@ -41,6 +41,17 @@ def prepared_db(tmp_path):
     return db
 
 
+def test_ui_command_launches_terminal_interface(tmp_path, monkeypatch):
+    from quran_cli import tui
+
+    called = []
+    monkeypatch.setattr(tui, "run", lambda database: called.append(database) or 0)
+    db = tmp_path / "ui.db"
+
+    assert main(["--database", str(db), "ui"]) == 0
+    assert called == [str(db)]
+
+
 def test_init_and_surah_list(tmp_path, capsys):
     db = tmp_path / "new.db"
     assert main(["--database", str(db), "init"]) == 0
