@@ -213,7 +213,8 @@ def main(argv: list[str] | None = None) -> int:
         description="Download and install the offline Quran and Hadith datasets."
     )
     from .cli import default_database_path
-\n    parser.add_argument("--database", default=default_database_path())
+
+    parser.add_argument("--database", default=default_database_path())
     parser.add_argument("--timeout", type=float, default=45.0)
     parser.add_argument("--accept-content-terms", action="store_true", help="confirm acceptance of provider terms without prompting")
     args = parser.parse_args(argv)
