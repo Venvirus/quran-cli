@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 import sys
+import unicodedata
 from pathlib import Path
 
 from .database import (
@@ -49,6 +50,18 @@ def _paint(text: str, color: str, *, bold: bool = False) -> str:
         return text
     prefix = ("\033[1m" if bold else "") + color
     return f"{prefix}{text}\033[0m"
+
+
+def _plain_latin_transliteration(text: str) -> str:
+    """Render provider transliteration as plain ASCII without scholarly marks.
+
+    The original Quran Foundation text remains unchanged in the sync cache.
+    """
+    text = text.replace("ʿ", "").replace("ʾ", "").replace("ʼ", "")
+    text = text.replace("’", "").replace("'", "")
+    text = unicodedata.normalize("NFKD", text)
+    text = text.encode("ascii", "ignore").decode("ascii").lower()
+    return re.sub(r"[^a-z0-9]+", " ", text).strip()
 
 
 def _format_translation_text(text: str, language: str) -> str:
@@ -110,7 +123,7 @@ def _print_translation_header(editions) -> None:
 
 def _print_verse(conn, surah: int, ayah: int, text: str, language: str | None = None) -> None:
     print(_paint(f"  {surah}:{ayah}", "\033[38;5;117m", bold=True))
-    print(_paint(text, "\033[38;5;78m", bold=True))
+    print(_paint(_plain_latin_transliteration(text), "\033[38;5;78m", bold=True))
     if language:
         translations = _translation(conn, surah, ayah, language)
         if not translations:
@@ -161,7 +174,7 @@ def command_surah_list(args) -> int:
                 s.name_english,
                 s.revelation_place,
                 s.ayah_count,
-                COUNT(v.id) AS imported_ayahs
+                COALESCE(qf.imported_ayahs, 0) AS imported_ayahs
             FROM surahs s
             LEFT JOIN (
                 SELECT
@@ -298,28 +311,49 @@ def command_search(args) -> int:
         print("Search limit must be between 1 and 500.", file=sys.stderr)
         return 2
     with open_database(args.database) as conn:
-        rows = conn.execute(
+        word_rows = conn.execute(
             """
-            SELECT verse_key, group_concat(text, ' ') AS verse_text
-            FROM (
-                SELECT verse_key, text
-                FROM qf_transliteration_words
-                WHERE verse_key IS NOT NULL AND char_type_name='word'
-                ORDER BY verse_key, position, id
-            )
-            GROUP BY verse_key
-            HAVING instr(lower(group_concat(text, ' ')), ?) > 0
-            ORDER BY CAST(substr(verse_key, 1, instr(verse_key, ':') - 1) AS INTEGER),
-                     CAST(substr(verse_key, instr(verse_key, ':') + 1) AS INTEGER)
-            LIMIT ?
-            """,
-            (query, args.limit),
+            SELECT verse_key, text
+            FROM qf_transliteration_words
+            WHERE verse_key IS NOT NULL AND char_type_name='word'
+            ORDER BY
+                CAST(substr(verse_key, 1, instr(verse_key, ':') - 1) AS INTEGER),
+                CAST(substr(verse_key, instr(verse_key, ':') + 1) AS INTEGER),
+                position, id
+            """
         ).fetchall()
+
+    query_words = _plain_latin_transliteration(query).split()
+    if not query_words:
+        print("Search query must contain Latin letters or digits.", file=sys.stderr)
+        return 2
+
+    grouped: dict[str, list[str]] = {}
+    for item in word_rows:
+        grouped.setdefault(item["verse_key"], []).append(item["text"])
+
+    rows = []
+    for verse_key, source_words in grouped.items():
+        plain_words = [_plain_latin_transliteration(word) for word in source_words]
+        plain_words = [word for word in plain_words if word]
+        matched = any(
+            all(
+                index + offset < len(plain_words)
+                and plain_words[index + offset].startswith(query_word)
+                for offset, query_word in enumerate(query_words)
+            )
+            for index in range(len(plain_words))
+        )
+        if matched:
+            rows.append((verse_key, " ".join(source_words)))
+            if len(rows) >= args.limit:
+                break
+
     if not rows:
         print("No matching cached transliteration found.")
         return 0
-    for row in rows:
-        print(f"{row['verse_key']}  {row['verse_text']}")
+    for verse_key, verse_text in rows:
+        print(f"{verse_key}  {_plain_latin_transliteration(verse_text)}")
     print("\nQuran data provided by Quran Foundation.")
     return 0
 
@@ -558,7 +592,7 @@ def command_transliteration_read(args) -> int:
         print("No cached transliteration for this Ayah. Run: quran-cli sync", file=sys.stderr)
         return 1
     print(f"{surah}:{ayah}")
-    print(text)
+    print(_plain_latin_transliteration(text))
     print("\nQuran data provided by Quran Foundation.")
     return 0
 
