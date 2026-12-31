@@ -239,7 +239,7 @@ The importer validates source records and category relationships and preserves s
 
 ## 🎧 Audio commands
 
-The original 72-entry Chichewa catalogue in `quran.json` remains the default audio provider. The catalogue IDs and titles are preserved; the IDs are not assumed to equal Surah numbers. The CLI also supports EveryAyah recitation audio as a separate provider.
+The default Chichewa audio catalogue in `quran.json` uses the TrueMuslims [Chichewa Quran MP3 collection](https://truemuslims.net/Chichewa.html) as its primary source. The page and catalogue cover 72 Surahs only: 1-57 and 100-114. Surahs 58-99 are not listed. Existing catalogue IDs, titles, URLs and local audio files are preserved; IDs are not assumed to equal Surah numbers. The CLI also supports EveryAyah recitation audio as a separate provider. See the [Chichewa audio source and coverage notes](docs/chichewa-audio.md).
 
 List available audio:
 ```bash
@@ -271,7 +271,7 @@ Audio playback requires `mpv`. The CLI runs it in the background and communicate
 
 ## 🎮 Original audio player
 
-The original player remains available and retains its existing controls:
+The original player remains available and retains its existing controls. Its Chichewa source is the TrueMuslims collection, which currently lists 72 recordings (Surahs 1-57 and 100-114), not the complete 114-Surah Quran. See [source and coverage details](docs/chichewa-audio.md).
 
 | Key | Action |
 | --- | --- |
