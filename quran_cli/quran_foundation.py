@@ -252,17 +252,35 @@ def sync_transliteration(
         while current_url:
             page = _api_get(base_url, current_url, client_id, token, timeout)
             pages.append(page)
-            current_url = page.get("next_page_url") if page.get("has_more") else None
+            sync_obj = page.get("sync")
+            if not isinstance(sync_obj, dict):
+                raise QuranFoundationError(
+                    "Content Sync response did not contain a valid 'sync' object."
+                )
+            current_url = (
+                sync_obj.get("next_page_url")
+                if sync_obj.get("has_more")
+                else None
+            )
 
         # Fetch all full snapshots before mutating the local transaction.
         snapshots: list[list[dict[str, Any]]] = []
         mutations: list[dict[str, Any]] = []
         next_sync_token = None
         for page in pages:
-            sync_obj = page.get("sync", {})
-            mutations.extend(sync_obj.get("mutations", []))
-            if page.get("next_sync_token"):
-                next_sync_token = page["next_sync_token"]
+            sync_obj = page.get("sync")
+            if not isinstance(sync_obj, dict):
+                raise QuranFoundationError(
+                    "Content Sync response did not contain a valid 'sync' object."
+                )
+            page_mutations = sync_obj.get("mutations", [])
+            if not isinstance(page_mutations, list):
+                raise QuranFoundationError(
+                    "Content Sync response contains an invalid mutations list."
+                )
+            mutations.extend(page_mutations)
+            if sync_obj.get("next_sync_token"):
+                next_sync_token = sync_obj["next_sync_token"]
         for mutation in mutations:
             if (
                 mutation.get("resource_group") == RESOURCE_GROUP
