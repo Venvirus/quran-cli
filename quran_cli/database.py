@@ -336,6 +336,20 @@ def initialize_database(database: str | Path = DEFAULT_DATABASE) -> Path | str:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS translation_editions (
+                language_code TEXT NOT NULL,
+                translator TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                translation_key TEXT NOT NULL,
+                version TEXT NOT NULL,
+                last_update TEXT,
+                title TEXT NOT NULL,
+                PRIMARY KEY (language_code, translator, source_name)
+            )
+            """
+        )
         upsert_surahs(conn, SURAHS)
     return database if isinstance(database, str) else Path(database)
 
