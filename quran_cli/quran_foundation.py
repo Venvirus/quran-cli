@@ -298,8 +298,10 @@ def search_transliteration(
     phrase = '"' + " ".join(tokens).replace('"', '""') + '"*'
     try:
         return conn.execute("""
-            SELECT verse_key, text
-            FROM qf_transliteration_fts
+            SELECT ayahs.verse_key, ayahs.text
+            FROM qf_transliteration_fts AS search
+            JOIN qf_transliteration_ayahs AS ayahs
+              ON ayahs.verse_key = search.verse_key
             WHERE qf_transliteration_fts MATCH ?
             ORDER BY rank
             LIMIT ?
