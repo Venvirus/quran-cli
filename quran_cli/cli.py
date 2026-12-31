@@ -690,9 +690,9 @@ def command_audio_play(args) -> int:
                 raise AudioError("Chichewa recordings are complete-Surah tracks. Use SURAH without an Ayah.")
             label = play_chichewa(surah)
         elif args.provider == "everyayah":
-            label = play_everyayah(surah, ayah, args.reciter)
+            label = play_everyayah(surah, ayah, args.reciter or "alafasy")
         else:
-            label = play_quran_foundation(surah, ayah, args.reciter)
+            label = play_quran_foundation(surah, ayah, args.reciter or "7")
     except AudioError as exc:
         print(f"Audio error: {exc}", file=sys.stderr)
         return 1
@@ -809,7 +809,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="audio source (default: existing Chichewa recordings)"
     )
     audio_play_parser.add_argument(
-        "--reciter", default="alafasy",
+        "--reciter", default=None,
         help="EveryAyah reciter name, or numeric Quran Foundation recitation ID"
     )
     audio_play_parser.set_defaults(handler=command_audio_play)
