@@ -168,7 +168,6 @@ def command_surah_list(args) -> int:
             GROUP BY
                 s.surah_number,
                 s.name_english,
-                s.name_arabic,
                 s.revelation_place,
                 s.ayah_count
             ORDER BY s.surah_number
