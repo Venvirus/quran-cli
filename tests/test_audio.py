@@ -77,3 +77,43 @@ def test_runtime_dir_falls_back_when_xdg_runtime_is_inaccessible(tmp_path, monke
 
     monkeypatch.setattr(audio.Path, "mkdir", deny_xdg_runtime)
     assert audio._runtime_dir() == home / ".cache" / "quran-cli"
+
+def test_ensure_mpv_uses_clean_config_and_waits_for_ipc(tmp_path, monkeypatch):
+    launched = {}
+    send_results = iter([False, True])
+
+    class FakeProcess:
+        def poll(self):
+            return None
+
+    def fake_popen(command, **kwargs):
+        launched["command"] = command
+        launched["kwargs"] = kwargs
+        return FakeProcess()
+
+    monkeypatch.setattr(audio.shutil, "which", lambda name: "/usr/bin/mpv")
+    monkeypatch.setattr(audio, "_runtime_dir", lambda: tmp_path)
+    monkeypatch.setattr(audio, "_send_mpv", lambda command: next(send_results))
+    monkeypatch.setattr(audio.subprocess, "Popen", fake_popen)
+
+    audio._ensure_mpv()
+
+    assert "--no-config" in launched["command"]
+    assert f"--input-ipc-server={tmp_path / 'mpv-audio.sock'}" in launched["command"]
+    assert f"--log-file={tmp_path / 'mpv.log'}" in launched["command"]
+    assert launched["kwargs"]["start_new_session"] is True
+
+
+def test_ensure_mpv_reports_early_process_exit(tmp_path, monkeypatch):
+    class ExitedProcess:
+        def poll(self):
+            return 4
+
+    monkeypatch.setattr(audio.shutil, "which", lambda name: "/usr/bin/mpv")
+    monkeypatch.setattr(audio, "_runtime_dir", lambda: tmp_path)
+    monkeypatch.setattr(audio, "_send_mpv", lambda command: False)
+    monkeypatch.setattr(audio.subprocess, "Popen", lambda *args, **kwargs: ExitedProcess())
+
+    with pytest.raises(audio.AudioError, match="exited during startup"):
+        audio._ensure_mpv()
+
