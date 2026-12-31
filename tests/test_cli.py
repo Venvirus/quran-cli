@@ -25,10 +25,14 @@ def prepared_db(tmp_path):
         from quran_cli.quran_foundation import _ensure_tables, _replace_snapshot
         _ensure_tables(conn)
         _replace_snapshot(conn, [
-            {"id": 1, "text": "Bismi", "language_name": "english",
+            {"id": 1, "text": "bis'mi", "language_name": "english",
              "verse_key": "1:1", "position": 1, "char_type_name": "word"},
-            {"id": 2, "text": "Allah", "language_name": "english",
+            {"id": 2, "text": "l-lahi", "language_name": "english",
              "verse_key": "1:1", "position": 2, "char_type_name": "word"},
+            {"id": 5, "text": "l-raḥmāni", "language_name": "english",
+             "verse_key": "1:1", "position": 3, "char_type_name": "word"},
+            {"id": 6, "text": "l-raḥīmi", "language_name": "english",
+             "verse_key": "1:1", "position": 4, "char_type_name": "word"},
             {"id": 3, "text": "Al-hamdu", "language_name": "english",
              "verse_key": "1:2", "position": 1, "char_type_name": "word"},
             {"id": 4, "text": "Lillahi", "language_name": "english",
@@ -52,7 +56,7 @@ def test_read_verse_and_translation(tmp_path, capsys):
     assert main(["--database", str(db), "read", "1:1", "--language", "nya"]) == 0
     output = capsys.readouterr().out
     assert "1:1" in output
-    assert "bismi allah" in output
+    assert "Bismillaahir Rahmaanir Raheem" in output
     assert "Mawu akudalitseni" in output
 
 
