@@ -122,6 +122,9 @@ def _print_verse(conn, row, language: str | None = None) -> None:
 
 def command_setup(args) -> int:
     from .setup import install
+    from .import_tanzil import TANZIL_ATTRIBUTION
+    from .import_quranenc_chichewa import ATTRIBUTION as QURANENC_ATTRIBUTION
+    from .import_hadeethenc import ATTRIBUTION as HADEETHENC_ATTRIBUTION
 
     result = install(args.database, timeout=args.timeout, accept_terms=args.accept_content_terms)
     print("\nQuran CLI content setup completed.")
@@ -131,10 +134,10 @@ def command_setup(args) -> int:
     print(f"Local database: {result['database']}")
     print("Your content is now stored locally for offline reading.")
     print("\nCONTENT ATTRIBUTION")
-    print("Arabic Quran text: Tanzil Project (https://tanzil.net)")
-    print("Chichewa translation: QuranEnc (https://quranenc.com)")
-    print("English Hadith: HadeethEnc (https://hadeethenc.com)")
-    print("Please retain source attribution when using or redistributing content.")
+    print(TANZIL_ATTRIBUTION)
+    print(QURANENC_ATTRIBUTION)
+    print(HADEETHENC_ATTRIBUTION)
+    print("Keep these notices with any permitted redistribution of the content.")
     return 0
 
 
