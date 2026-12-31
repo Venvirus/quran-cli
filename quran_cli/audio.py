@@ -21,7 +21,7 @@ def _catalogue_path():
     configured=os.environ.get("QURAN_CLI_AUDIO_CATALOG")
     candidates=[Path(configured).expanduser() if configured else None,
       Path(__file__).resolve().parent.parent/"quran.json",Path.cwd()/"quran.json",
-      Path.home()/"quran-cli"/"quran.json", Path(sys.prefix)/"share"/"quran-cli"/"quran.json"]
+      Path.home()/"quran-cli"/"quran.json", Path.home()/".local"/"share"/"quran-cli"/"quran.json", Path(sys.prefix)/"share"/"quran-cli"/"quran.json"]
     for path in candidates:
         if path and path.is_file(): return path
     raise AudioError("Chichewa audio catalogue quran.json was not found. Set QURAN_CLI_AUDIO_CATALOG.")
@@ -104,6 +104,9 @@ def play_quran_foundation(surah, ayah, recitation_id):
         recitation_id = int(recitation_id)
     except (TypeError, ValueError) as exc:
         raise AudioError("Quran Foundation reciter must be a numeric recitation ID. List them with audio reciters --provider qf.") from exc
+    if ayah is not None:
+        if not 1 <= ayah <= SURAH_AYAH_COUNTS[surah - 1]:
+            raise AudioError(f"Surah {surah} has {SURAH_AYAH_COUNTS[surah - 1]} Ayahs; requested Ayah is invalid.")
     files = fetch_recitation_audio(
         recitation_id,
         verse_key=f"{surah}:{ayah}" if ayah is not None else None,
