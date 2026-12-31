@@ -284,6 +284,18 @@ def sync_transliteration(
         else:
             for mutation in mutations:
                 _apply_mutation(conn, mutation)
+        if environment == "production":
+            covered_ayahs = conn.execute("""
+                SELECT COUNT(DISTINCT verse_key)
+                FROM qf_transliteration_words
+                WHERE verse_key IS NOT NULL AND char_type_name='word'
+            """).fetchone()[0]
+            if covered_ayahs != 6236:
+                raise QuranFoundationError(
+                    "Production transliteration cache is incomplete: "
+                    f"found {covered_ayahs:,}/6,236 Ayahs. "
+                    "The sync checkpoint was not advanced."
+                )
         if not next_sync_token:
             raise QuranFoundationError("Final sync page did not provide next_sync_token.")
         now = datetime.now(timezone.utc).isoformat()
