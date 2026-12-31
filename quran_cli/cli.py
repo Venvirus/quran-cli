@@ -426,8 +426,6 @@ def command_hadith_read(args) -> int:
 
     return 0
 
-    return 0
-
     print("COLLECTION                 LANGUAGE  HADITHS  SOURCE")
     for row in rows:
         print(
