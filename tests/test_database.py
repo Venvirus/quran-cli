@@ -99,6 +99,31 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["surah_number"], 1)
 
+    def test_latin_transliteration_search_finds_allah(self):
+        with open_database(self.db_path) as conn:
+            import_verses(conn, [
+                {"surah_number": 1, "ayah_number": 1,
+                 "arabic_text": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"}
+            ])
+            rows = search_verses(conn, "Allah")
+        self.assertEqual(
+            [(row["surah_number"], row["ayah_number"]) for row in rows],
+            [(1, 1)],
+        )
+
+    def test_latin_transliteration_search_accepts_ar_rahman_variants(self):
+        with open_database(self.db_path) as conn:
+            import_verses(conn, [
+                {"surah_number": 1, "ayah_number": 1,
+                 "arabic_text": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"}
+            ])
+            hyphenated = search_verses(conn, "Ar-Rahman")
+            spaced = search_verses(conn, "Ar Rahman")
+        self.assertEqual(len(hyphenated), 1)
+        self.assertEqual(len(spaced), 1)
+        self.assertEqual(hyphenated[0]["ayah_number"], 1)
+        self.assertEqual(spaced[0]["ayah_number"], 1)
+
     def test_arabic_search_ignores_harakat_and_preserves_source_text(self):
         original = "الْحَمْدُ لِلَّهِ"
         with open_database(self.db_path) as conn:

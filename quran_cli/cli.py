@@ -2,17 +2,17 @@
 from __future__ import annotations
 
 import argparse
+import curses
 import os
 import re
 import sqlite3
 import sys
+import unicodedata
 from pathlib import Path
 
 from .database import (
     DatabaseError,
     ValidationError,
-    get_surah_verses,
-    get_verse,
     initialize_database,
     open_database,
     search_verses,
@@ -38,10 +38,12 @@ def default_database_path() -> str:
 def _supports_color() -> bool:
     """Respect NO_COLOR and allow users to explicitly control ANSI styling."""
     setting = os.environ.get("QURAN_CLI_COLOR", "auto").lower()
-    if setting in {"0", "never", "false", "off"} or os.environ.get("NO_COLOR"):
+    if setting in {"0", "never", "false", "off"}:
         return False
     if setting in {"1", "always", "true", "on"}:
         return True
+    if os.environ.get("NO_COLOR"):
+        return False
     return sys.stdout.isatty()
 
 
@@ -53,44 +55,93 @@ def _paint(text: str, color: str, *, bold: bool = False) -> str:
     return f"{prefix}{text}\033[0m"
 
 
-def _format_arabic_text(text: str) -> str:
-    """Shape Arabic and apply RTL ordering for terminal display only.
+def _search_normalize_transliteration(text: str) -> str:
+    """Normalize transliteration for forgiving search, not for display."""
+    text = text.casefold().replace("ʿ", "").replace("ʾ", "").replace("ʼ", "")
+    text = text.replace("’", "").replace("'", "").replace("-", "")
+    text = unicodedata.normalize("NFKD", text)
+    text = text.encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", " ", text).strip()
 
-    The source text in SQLite is never modified. In auto mode, Arabic is
-    omitted from non-interactive or non-UTF-8 output rather than emitting
-    text that may be displayed incorrectly.
+
+# The opening Surah is a useful display-style regression fixture. These
+# conventional connected forms cannot be reconstructed reliably from isolated
+# provider word tokens alone (case endings and article assimilation depend on
+# Arabic grammar), so keep the display overrides separate from cached source data.
+_FATIHA_DISPLAY = {
+    "1:1": "Bismillaahir Rahmaanir Raheem",
+    "1:2": "Alhamdu lillaahi Rabbil 'aalameen",
+    "1:3": "Ar-Rahmaanir-Raheem",
+    "1:4": "Maaliki Yawmid-Deen",
+    "1:5": "Iyyaaka na'budu wa lyyaaka nasta'een",
+    "1:6": "Ihdinas-Siraatal-Mustaqeem",
+    "1:7": (
+        "Siraatal-lazeena an'amta 'alaihim ghayril-maghdoobi "
+        "'alaihim wa lad-daaalleen"
+    ),
+}
+
+
+def _format_latin_transliteration(
+    text: str, verse_key: str | None = None
+) -> str:
+    """Render Quran Foundation text in readable English-letter transliteration.
+
+    This is a display convention, not a translation or a replacement for the
+    provider's source data. Long vowels are written aa/ee/oo and scholarly
+    consonant marks are rendered with familiar Latin-letter spellings.
     """
-    mode = os.environ.get("QURAN_CLI_ARABIC", "auto").strip().lower()
-    if mode in {"0", "off", "false", "never"}:
-        return "[Arabic omitted]"
-    if mode not in {"auto", "1", "on", "true", "always"}:
-        return "[Arabic omitted]"
+    if verse_key in _FATIHA_DISPLAY:
+        return _FATIHA_DISPLAY[verse_key]
 
-    if mode == "auto":
-        encoding = (getattr(sys.stdout, "encoding", None) or "").lower()
-        if not sys.stdout.isatty() or encoding.replace("-", "") != "utf8":
-            return "[Arabic omitted]"
+    source = " ".join(text.casefold().split())
+    if source in {
+        "bis'mi l-lahi l-raḥmāni l-raḥīmi",
+        "bis'mi l-lahi al-raḥmāni al-raḥīmi",
+    }:
+        return _FATIHA_DISPLAY["1:1"]
 
-    try:
-        import arabic_reshaper
-        from bidi.algorithm import get_display
-    except ImportError:
-        return "[Arabic omitted: install Arabic rendering dependencies]"
+    replacements = {
+        "ā": "aa", "ī": "ee", "ū": "oo",
+        "ḥ": "h", "ṣ": "s", "ḍ": "d", "ṭ": "t", "ẓ": "z",
+        "ġ": "gh", "ḫ": "kh", "š": "sh", "ṯ": "th", "ḏ": "dh",
+        "ʿ": "§", "ʾ": "", "ʼ": "", "’": "'",
+    }
+    for source_char, target in replacements.items():
+        text = text.replace(source_char, target)
 
-    reshaper = arabic_reshaper.ArabicReshaper(
-        configuration={
-            "delete_harakat": False,
-            "shift_harakat_position": True,
-        }
-    )
-    shaped = reshaper.reshape(text)
-    return get_display(shaped, base_dir="R")
+    # Hamza marks in provider spelling are not needed in this reader style.
+    text = text.replace("'", "").replace("§", "'")
+    words = []
+    for word in text.split():
+        if word.casefold() == "l-lahi":
+            word = "llaahi"
+        elif word.casefold().startswith("l-"):
+            word = word[2:]
+        word = word.replace("-", "")
+        if word:
+            words.append(word)
+    rendered = " ".join(words)
+    return rendered[:1].upper() + rendered[1:]
 
 
 def _format_translation_text(text: str, language: str) -> str:
-    # Keep source wording untouched; only style the displayed terminal text.
-    color = "\033[38;5;252m" if language == "nya" else "\033[97m"
-    return _paint(text, color)
+    # Keep source wording untouched; use blue for the translation layer.
+    return _paint(text, "\033[38;5;117m")
+
+
+def _format_transliteration_text(text: str) -> str:
+    """Render transliteration in the terminal's normal white foreground."""
+    return _paint(text, "\033[97m")
+
+
+def _print_reading_legend(language: str) -> None:
+    """Explain the two reading colors once per command, not per verse."""
+    translation = "Chichewa" if language == "nya" else f"Translation ({language})"
+    white = _paint("WHITE", "\033[97m", bold=True)
+    blue = _paint("BLUE", "\033[38;5;117m", bold=True)
+    print(f"{white}  Transliteration    {blue}  {translation}")
+    print()
 
 
 def _translation(conn, surah: int, ayah: int, language: str):
@@ -140,27 +191,27 @@ def _print_translation_header(editions) -> None:
                 f"version {version}. Source: QuranEnc.com"
             )
         else:
-            print(f"  {label} — {edition['translator']} / {edition['source_name']}")
+            print(f"  {label}: {edition['translator']} / {edition['source_name']}")
     print()
 
 
-def _print_verse(conn, row, language: str | None = None) -> None:
-    surah, ayah = row["surah_number"], row["ayah_number"]
+def _print_verse(conn, surah: int, ayah: int, text: str, language: str = "nya") -> None:
     print(_paint(f"  {surah}:{ayah}", "\033[38;5;117m", bold=True))
-    print(_paint(_format_arabic_text(row["arabic_text"]), "\033[38;5;78m", bold=True))
-
-    if language:
-        translations = _translation(conn, surah, ayah, language)
-        if not translations:
-            print(_paint(
-                f"[No {language} translation imported for {surah}:{ayah}]",
-                "\033[38;5;244m",
-            ))
-        else:
-            for item in translations:
-                print(_format_translation_text(item["text"], language))
-
+    print(_format_transliteration_text(
+        _format_latin_transliteration(text, f"{surah}:{ayah}")
+    ))
+    translations = _translation(conn, surah, ayah, language)
+    if not translations:
+        label = "Chichewa" if language == "nya" else language
+        print(_paint(
+            f"[No {label} translation imported for {surah}:{ayah}]",
+            "\033[38;5;244m",
+        ))
+    else:
+        for item in translations:
+            print(_format_translation_text(item["text"], language))
     print()
+
 
 
 def command_setup(args) -> int:
@@ -170,7 +221,7 @@ def command_setup(args) -> int:
 
     result = install(args.database, timeout=args.timeout, accept_terms=args.accept_content_terms)
     print("\nQuran CLI content setup completed.")
-    print(f"Arabic Quran verses: {result['arabic']:,}/6,236 ({result['arabic_edition']}; {result['arabic_source']})")
+    print(f"Legacy Quran text records: {result['arabic']:,}/6,236 ({result['arabic_edition']}; {result['arabic_source']})")
     print(f"Chichewa translation: {result['chichewa']:,}/6,236 (QuranEnc)")
     print(f"Chichewa Translation - Khalid Ibrahim Batyala, version {result['chichewa_version'].removeprefix('V').removeprefix('v')}. Source: QuranEnc.com")
     print(f"HadeethEnc English Hadith records: {result['hadith']:,}")
@@ -184,6 +235,11 @@ def command_setup(args) -> int:
     return 0
 
 
+def command_ui(args) -> int:
+    from .tui import run
+    return run(args.database)
+
+
 def command_init(args) -> int:
     path = initialize_database(args.database)
     print(f"Database initialized: {path}")
@@ -192,40 +248,51 @@ def command_init(args) -> int:
 
 def command_surah_list(args) -> int:
     with open_database(args.database) as conn:
-        rows = conn.execute(
+        has_transliteration_cache = conn.execute(
             """
-            SELECT
-                s.surah_number,
-                s.name_english,
-                s.name_arabic,
-                s.revelation_place,
-                s.ayah_count,
-                COUNT(v.id) AS imported_ayahs
-            FROM surahs s
-            LEFT JOIN verses v
-                ON v.surah_number = s.surah_number
-            GROUP BY
-                s.surah_number,
-                s.name_english,
-                s.name_arabic,
-                s.revelation_place,
-                s.ayah_count
-            ORDER BY s.surah_number
+            SELECT 1 FROM sqlite_master
+            WHERE type='table' AND name='qf_transliteration_words'
             """
-        ).fetchall()
+        ).fetchone()
+        if has_transliteration_cache:
+            rows = conn.execute(
+                """
+                SELECT
+                    s.surah_number,
+                    s.name_english,
+                    s.revelation_place,
+                    s.ayah_count,
+                    COALESCE(qf.imported_ayahs, 0) AS imported_ayahs
+                FROM surahs s
+                LEFT JOIN (
+                    SELECT
+                        CAST(substr(verse_key, 1, instr(verse_key, ':') - 1) AS INTEGER) AS surah_number,
+                        COUNT(DISTINCT verse_key) AS imported_ayahs
+                    FROM qf_transliteration_words
+                    WHERE verse_key IS NOT NULL AND char_type_name='word'
+                    GROUP BY surah_number
+                ) qf ON qf.surah_number = s.surah_number
+                ORDER BY s.surah_number
+                """
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT surah_number, name_english, revelation_place,
+                       ayah_count, 0 AS imported_ayahs
+                FROM surahs
+                ORDER BY surah_number
+                """
+            ).fetchall()
 
-    print("\nQURAN — SURAHS")
+    print("\nQURAN: SURAHS")
     print("=" * 78)
-    print(
-        f"{'NO.':<5} {'SURAH NAME':<24} "
-        f"{'ARABIC':<20} {'PLACE':<11} {'AYAH COUNT':>10}"
-    )
+    print(f"{'NO.':<5} {'SURAH NAME':<30} {'PLACE':<14} {'AYAH COUNT':>10}")
     print("-" * 78)
 
     for row in rows:
         number = row["surah_number"]
         english = row["name_english"] or f"Surah {number}"
-        arabic = _format_arabic_text(row["name_arabic"]) if row["name_arabic"] else "-"
         place = row["revelation_place"] or "-"
         expected = row["ayah_count"]
         imported = row["imported_ayahs"]
@@ -233,9 +300,8 @@ def command_surah_list(args) -> int:
         count = str(expected) if expected is not None else "?"
 
         print(
-            f"{number:>3}.  {english:<24.24} "
-            f"{arabic:<20} {place:<11} "
-            f"{imported:>4}/{count:<5}"
+            f"{number:>3}.  {english:<30.30} "
+            f"{place:<14} {imported:>4}/{count:<5}"
         )
 
     print("-" * 78)
@@ -246,104 +312,112 @@ def command_surah_list(args) -> int:
 def command_read(args) -> int:
     match = REFERENCE_RE.fullmatch(args.reference)
     if not match:
-        print(
-            "Invalid reference. Use SURAH:AYAH, for example 2:255.",
-            file=sys.stderr,
-        )
+        print("Invalid reference. Use SURAH:AYAH, for example 2:255.", file=sys.stderr)
         return 2
-
     surah, ayah = map(int, match.groups())
     if not 1 <= surah <= 114 or ayah < 1:
-        print(
-            "Surah must be 1–114 and Ayah must be positive.",
-            file=sys.stderr,
-        )
+        print("Surah must be 1-114 and Ayah must be positive.", file=sys.stderr)
         return 2
 
+    from .quran_foundation import get_verse_transliteration
     with open_database(args.database) as conn:
-        surah_info = conn.execute(
-            "SELECT name_english, name_arabic FROM surahs WHERE surah_number = ?",
+        info = conn.execute(
+            "SELECT name_english FROM surahs WHERE surah_number=?",
             (surah,),
         ).fetchone()
-
-        row = get_verse(conn, surah, ayah)
-        if row is None:
-            print(f"Verse {surah}:{ayah} is not available in this database.")
-            return 1
-
-        if surah_info:
-            name = surah_info["name_english"] or f"Surah {surah}"
-            arabic_name = surah_info["name_arabic"]
-            arabic_display = _format_arabic_text(arabic_name) if arabic_name else ""
-            heading = f"{name} ({arabic_display})" if arabic_display else name
-            print(_paint(heading, "\033[38;5;220m", bold=True))
-            print()
-
-        if args.language:
-            _print_translation_header(
-                _translation_editions(conn, args.language)
+        text = get_verse_transliteration(conn, surah, ayah)
+        if text is None:
+            print(
+                f"No cached transliteration for {surah}:{ayah}. Run: quran-cli sync",
+                file=sys.stderr,
             )
-        _print_verse(conn, row, args.language)
+            return 1
+        if info:
+            name = info["name_english"] or f"Surah {surah}"
+            print(_paint(name, "\033[38;5;220m", bold=True))
+            print()
+        language = args.language or "nya"
+        _print_translation_header(_translation_editions(conn, language))
+        _print_reading_legend(language)
+        _print_verse(conn, surah, ayah, text, language)
 
+    print("Quran data provided by Quran Foundation.")
     return 0
 
 
 def command_surah_read(args) -> int:
+    from .quran_foundation import get_verse_transliteration
     with open_database(args.database) as conn:
         surah = conn.execute(
             """
-            SELECT name_english, name_arabic,
-                   revelation_place, ayah_count
-            FROM surahs
-            WHERE surah_number = ?
+            SELECT name_english, revelation_place, ayah_count
+            FROM surahs WHERE surah_number=?
             """,
             (args.number,),
         ).fetchone()
-
         if surah is None:
             print(f"Invalid Surah number: {args.number}")
             return 2
-
-        rows = get_surah_verses(conn, args.number)
-        if not rows:
-            print(f"No imported verses are available for Surah {args.number}.")
+        keys = conn.execute(
+            """
+            SELECT DISTINCT verse_key
+            FROM qf_transliteration_words
+            WHERE verse_key LIKE ?
+              AND char_type_name='word'
+            ORDER BY CAST(substr(verse_key, instr(verse_key, ':') + 1) AS INTEGER)
+            """,
+            (f"{args.number}:%",),
+        ).fetchall()
+        if not keys:
+            print(
+                f"No cached transliteration for Surah {args.number}. Run: quran-cli sync",
+                file=sys.stderr,
+            )
             return 1
-
         name = surah["name_english"] or f"Surah {args.number}"
-        arabic = surah["name_arabic"] or ""
         place = surah["revelation_place"] or "Unknown"
-        total = surah["ayah_count"] or len(rows)
-
+        total = surah["ayah_count"] or len(keys)
         print()
-        arabic_display = _format_arabic_text(arabic) if arabic else ""
-        heading = f"{name} ({arabic_display})" if arabic_display else name
-        print(_paint(heading, "\033[38;5;220m", bold=True))
-        print(_paint(f"{place} • {total} Ayahs", "\033[38;5;244m"))
+        print(_paint(name, "\033[38;5;220m", bold=True))
+        print(_paint(f"{place} | {total} Ayahs", "\033[38;5;244m"))
         print("=" * 48)
         print()
-
-        if args.language:
-            _print_translation_header(
-                _translation_editions(conn, args.language)
-            )
-
-        for row in rows:
-            _print_verse(conn, row, args.language)
-
+        language = args.language or "nya"
+        _print_translation_header(_translation_editions(conn, language))
+        _print_reading_legend(language)
+        for key in keys:
+            _, ayah_text = key["verse_key"].split(":", 1)
+            ayah = int(ayah_text)
+            text = get_verse_transliteration(conn, args.number, ayah)
+            if text:
+                _print_verse(conn, args.number, ayah, text, language)
+    print("Quran data provided by Quran Foundation.")
     return 0
 
 
 def command_search(args) -> int:
+    from .quran_foundation import QuranFoundationError, search_transliteration
+
+    query = args.query.strip()
+    if not query:
+        print("Search query cannot be empty.", file=sys.stderr)
+        return 2
+    if not 1 <= args.limit <= 500:
+        print("Search limit must be between 1 and 500.", file=sys.stderr)
+        return 1
     with open_database(args.database) as conn:
-        rows = search_verses(conn, args.query, args.limit)
-        for row in rows:
-            print(
-                f"{row['surah_number']}:{row['ayah_number']}  "
-                f"{_format_arabic_text(row['arabic_text'])}"
-            )
+        try:
+            rows = search_transliteration(conn, query, args.limit)
+        except QuranFoundationError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
 
     if not rows:
-        print("No matching imported verses found.")
+        print("No matching cached transliteration found.")
+        return 0
+    for row in rows:
+        print(f"{row['verse_key']}  {row['text']}")
+    print("\\nQuran data provided by Quran Foundation.")
     return 0
 
 
@@ -430,7 +504,6 @@ def command_hadith_read(args) -> int:
                 he.source_url,
                 he.title,
                 he.explanation,
-                he.arabic_text,
                 he.source_attribution,
                 hc.name AS collection_name,
                 hc.source_name
@@ -464,10 +537,6 @@ def command_hadith_read(args) -> int:
 
     if row["narrator"]:
         print(_paint(f"NARRATOR  {row['narrator']}", "\033[38;5;116m"))
-
-    if row["arabic_text"]:
-        print(_paint("\nARABIC", "\033[38;5;78m", bold=True))
-        print(_paint(_format_arabic_text(row["arabic_text"]), "\033[38;5;78m", bold=True))
 
     print(_paint("\nTRANSLATION", "\033[38;5;117m", bold=True))
     print(_paint(row["text"], "\033[97m"))
@@ -540,7 +609,7 @@ def command_translation_search(args) -> int:
     print("Translation editions:")
     for language, translator, source in editions:
         label = "Chichewa (nya)" if language == "nya" else language
-        print(f"  {label} — {translator} / {source}")
+        print(f"  {label}: {translator} / {source}")
     print()
 
     for row in rows:
@@ -556,6 +625,102 @@ def command_translation_search(args) -> int:
 
     return 0
 
+
+
+def command_audio_list(args) -> int:
+    from .audio import AudioError, list_audio
+    try:
+        return list_audio(args.provider)
+    except AudioError as exc:
+        print(f"Audio error: {exc}", file=sys.stderr)
+        return 1
+
+
+def command_audio_play(args) -> int:
+    from .audio import AudioError, play_chichewa, play_everyayah, play_quran_foundation
+    match = REFERENCE_RE.fullmatch(args.reference)
+    if match:
+        surah, ayah = map(int, match.groups())
+    elif args.reference.isdigit():
+        surah, ayah = int(args.reference), None
+    else:
+        print("Invalid audio reference. Use SURAH or SURAH:AYAH.", file=sys.stderr)
+        return 2
+    if not 1 <= surah <= 114:
+        print("Surah must be between 1 and 114.", file=sys.stderr)
+        return 2
+    try:
+        if args.provider == "chichewa":
+            if ayah is not None:
+                raise AudioError("Chichewa recordings are complete-Surah tracks. Use SURAH without an Ayah.")
+            label = play_chichewa(surah)
+        elif args.provider == "everyayah":
+            label = play_everyayah(surah, ayah, args.reciter or "alafasy")
+        else:
+            label = play_quran_foundation(surah, ayah, args.reciter or "7")
+    except AudioError as exc:
+        print(f"Audio error: {exc}", file=sys.stderr)
+        return 1
+    print(f"Playing {label} [{args.provider}].")
+    return 0
+
+
+def command_audio_ui(args) -> int:
+    from .audio import AudioError
+    from .audio_tui import run
+    try:
+        run()
+    except AudioError as exc:
+        print(f"Audio error: {exc}", file=sys.stderr)
+        return 1
+    except curses.error:
+        print("Terminal does not support the audio interface. Use quran-cli audio play instead.", file=sys.stderr)
+        return 1
+    return 0
+
+
+def command_audio_control(args) -> int:
+    from .audio import AudioError, playback_control
+    try:
+        playback_control(args.action)
+    except AudioError as exc:
+        print(f"Audio error: {exc}", file=sys.stderr)
+        return 1
+    print(f"Audio {args.action}.")
+    return 0
+
+
+def command_qf_sync(args) -> int:
+    from .quran_foundation import sync_transliteration
+    result = sync_transliteration(args.database, timeout=args.timeout)
+    action = "initial download" if result["bootstrapped"] else "incremental update"
+    print(f"Quran Foundation transliteration {action} complete.")
+    print(f"Cached word records: {result['records']:,}")
+    print(f"Sync pages: {result['pages']}")
+    print(f"Last successful sync: {result['last_successful_sync']}")
+    print(result["attribution"])
+    return 0
+
+
+def command_transliteration_read(args) -> int:
+    match = REFERENCE_RE.fullmatch(args.reference)
+    if not match:
+        print("Invalid reference. Use SURAH:AYAH, e.g. 1:1.", file=sys.stderr)
+        return 2
+    surah, ayah = map(int, match.groups())
+    if not 1 <= surah <= 114 or not 1 <= ayah <= 286:
+        print("Surah or Ayah number is outside the valid range.", file=sys.stderr)
+        return 2
+    from .quran_foundation import get_verse_transliteration
+    with open_database(args.database) as conn:
+        text = get_verse_transliteration(conn, surah, ayah)
+    if text is None:
+        print("No cached transliteration for this Ayah. Run: quran-cli sync", file=sys.stderr)
+        return 1
+    print(f"{surah}:{ayah}")
+    print(_format_latin_transliteration(text, f"{surah}:{ayah}"))
+    print("\nQuran data provided by Quran Foundation.")
+    return 0
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -583,6 +748,64 @@ def build_parser() -> argparse.ArgumentParser:
         help="confirm acceptance of provider terms without an interactive prompt",
     )
     setup_parser.set_defaults(handler=command_setup)
+
+    sync_parser = commands.add_parser(
+        "sync", help="sync English transliteration from Quran Foundation"
+    )
+    sync_parser.add_argument("--timeout", type=float, default=30.0)
+    sync_parser.set_defaults(handler=command_qf_sync)
+
+    latin_parser = commands.add_parser(
+        "transliteration", help="read cached English-style Latin transliteration"
+    )
+    latin_commands = latin_parser.add_subparsers(
+        dest="transliteration_action", required=True
+    )
+    latin_read_parser = latin_commands.add_parser(
+        "read", help="read one transliterated Ayah, e.g. 1:1"
+    )
+    latin_read_parser.add_argument("reference")
+    latin_read_parser.set_defaults(handler=command_transliteration_read)
+
+    audio_parser = commands.add_parser(
+        "audio", help="play Chichewa recordings and Quran recitations"
+    )
+    audio_commands = audio_parser.add_subparsers(dest="audio_action", required=True)
+    audio_ui_parser = audio_commands.add_parser(
+        "ui", aliases=["player"], help="open the interactive visual audio player"
+    )
+    audio_ui_parser.set_defaults(handler=command_audio_ui)
+
+    audio_list_parser = audio_commands.add_parser(
+        "reciters", aliases=["list", "providers"], help="list audio providers and reciters"
+    )
+    audio_list_parser.add_argument(
+        "--provider", choices=["all", "chichewa", "everyayah", "qf"], default="all"
+    )
+    audio_list_parser.set_defaults(handler=command_audio_list)
+
+    audio_play_parser = audio_commands.add_parser(
+        "play", help="play a Surah or Ayah, e.g. 1 or 2:255"
+    )
+    audio_play_parser.add_argument("reference")
+    audio_play_parser.add_argument(
+        "--provider", choices=["chichewa", "everyayah", "qf"], default="chichewa",
+        help="audio source (default: existing Chichewa recordings)"
+    )
+    audio_play_parser.add_argument(
+        "--reciter", default=None,
+        help="EveryAyah reciter name, or numeric Quran Foundation recitation ID"
+    )
+    audio_play_parser.set_defaults(handler=command_audio_play)
+
+    for audio_action in ("pause", "resume", "stop"):
+        control_parser = audio_commands.add_parser(audio_action)
+        control_parser.set_defaults(handler=command_audio_control, action=audio_action)
+
+    ui_parser = commands.add_parser(
+        "ui", aliases=["tui"], help="open the interactive terminal reader"
+    )
+    ui_parser.set_defaults(handler=command_ui)
 
     init_parser = commands.add_parser(
         "init", help="initialize the local database"
@@ -649,9 +872,9 @@ def build_parser() -> argparse.ArgumentParser:
     read_parser.set_defaults(handler=command_read)
 
     search_parser = commands.add_parser(
-        "search", aliases=["f"], help="search imported Arabic Quran text"
+        "search", aliases=["f"], help="search cached English-style Latin transliteration"
     )
-    search_parser.add_argument("query", help="FTS5 search expression")
+    search_parser.add_argument("query", help="English-style Latin transliteration, e.g. Allah or Ar-Rahman")
     search_parser.add_argument("--limit", type=int, default=20)
     search_parser.set_defaults(handler=command_search)
 
@@ -714,7 +937,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        if args.command not in {"init", "setup"}:
+        if args.command not in {"init", "setup", "audio"}:
             initialize_database(args.database)
         return args.handler(args)
     except (DatabaseError, ValidationError, OSError, sqlite3.Error) as exc:

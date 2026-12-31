@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Iterable, Iterator, Mapping, Any
 
 from .surah_metadata import SURAHS
+from .transliteration import transliteration_to_arabic
 
 SCHEMA_VERSION = 4
 DEFAULT_DATABASE = Path("data") / "quran.db"
@@ -464,11 +465,19 @@ def get_surah_verses(
 def search_verses(
     conn: sqlite3.Connection, query: str, limit: int = 20
 ) -> list[sqlite3.Row]:
-    """Search Arabic verse text with FTS5; returns an empty list for blank input."""
+    """Search Arabic text or common Latin-letter Quranic transliterations with FTS5."""
     if not isinstance(query, str) or not query.strip():
         return []
     if not isinstance(limit, int) or not 1 <= limit <= 500:
         raise ValidationError("Search limit must be between 1 and 500.")
+    search_query = query.strip()
+    if not any("\u0600" <= char <= "\u06ff" for char in search_query):
+        search_query = transliteration_to_arabic(search_query)
+        if not search_query:
+            return []
+    else:
+        search_query = normalize_arabic_for_search(search_query)
+
     try:
         return conn.execute(
             """
@@ -477,7 +486,7 @@ def search_verses(
             WHERE verse_fts MATCH ?
             ORDER BY rank LIMIT ?
             """,
-            (normalize_arabic_for_search(query.strip()), limit),
+            (search_query, limit),
         ).fetchall()
     except sqlite3.OperationalError as exc:
         raise ValidationError(

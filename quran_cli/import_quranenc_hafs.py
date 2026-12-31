@@ -22,12 +22,14 @@ DATASET_KEY = "quranenc-hafs-v20"
 EDITION = "Uthmanic Hafs v2.0"
 SOURCE_NAME = "QuranEnc.com"
 ATTRIBUTION = (
-    "Arabic text: QuranEnc.com, Uthmanic Hafs v2.0. "
-    "Font: Hafs_20 by King Fahd Glorious Quran Printing Complex (KFGQPC)."
+    "Arabic Quran text: QuranEnc.com, Uthmanic Hafs v2.0. "
+    "The text is reproduced exactly as published. Source: QuranEnc.com"
 )
 LICENSE = (
-    "Free for developers to use with attribution, as confirmed by the "
-    "IslamHouse.com team. Preserve all provider copyright and attribution notices."
+    "Permission to include Quran_text.csv in quran-cli offline installations "
+    "and provide it to users, as confirmed by the IslamHouse.com team. "
+    "Keep the text unchanged, retain its source attribution, and fetch the "
+    "latest file before each release. This permission does not cover fonts."
 )
 
 EXPECTED_FILES = {"Quran_text.csv", "Hafs_20.ttf", "Hafs_20.woff2"}

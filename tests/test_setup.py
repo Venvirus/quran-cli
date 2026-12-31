@@ -344,10 +344,9 @@ def test_first_run_setup_imports_all_datasets(tmp_path, monkeypatch):
     finally:
         conn.close()
 
+    # IslamHouse permission covers the Quran text, not the KFGQPC fonts.
     font_dir = tmp_path / "quran-cli-assets" / "fonts"
-
-    assert (font_dir / "Hafs_20.ttf").read_bytes() == b"synthetic-test-ttf"
-    assert (font_dir / "Hafs_20.woff2").read_bytes() == b"synthetic-test-woff2"
+    assert not font_dir.exists()
 
 
 def test_first_run_setup_rolls_back_all_datasets_on_failure(

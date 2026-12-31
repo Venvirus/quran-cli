@@ -19,7 +19,6 @@ from .import_quranenc_hafs import (
     ARCHIVE_URL as HAFS_ARCHIVE_URL,
     DATASET_KEY as HAFS_DATASET_KEY,
     parse_archive as parse_hafs_archive,
-    install_font_assets,
 )
 from .import_quranenc_chichewa import (
     LANGUAGE_CODE, SOURCE_NAME, TRANSLATOR,
@@ -151,7 +150,6 @@ def install(
 
             print("[2/4] Checking and downloading missing content...")
             arabic_payload = None
-            arabic_fonts = None
             arabic_dataset_key = (
                 arabic_source["dataset_key"] if arabic_source else None
             )
@@ -159,25 +157,13 @@ def install(
             if arabic_count == 0:
                 print("Downloading QuranEnc Uthmanic Hafs v20 text and fonts...")
                 archive = _download(HAFS_ARCHIVE_URL, timeout=timeout)
-                arabic_payload, arabic_fonts = parse_hafs_archive(archive)
+                arabic_payload, _unused_font_assets = parse_hafs_archive(archive)
                 arabic_dataset_key = HAFS_DATASET_KEY
             elif arabic_count != 6236:
                 raise ValidationError(
                     f"Database contains {arabic_count} Arabic verses, not 6,236. "
                     "Setup will not overwrite or mix Quran editions."
                 )
-            elif arabic_dataset_key == HAFS_DATASET_KEY:
-                font_dir = (
-                    database.resolve().parent / "quran-cli-assets" / "fonts"
-                )
-                if not (
-                    (font_dir / "Hafs_20.ttf").is_file()
-                    and (font_dir / "Hafs_20.woff2").is_file()
-                ):
-                    print("Downloading missing QuranEnc Hafs v20 font assets...")
-                    archive = _download(HAFS_ARCHIVE_URL, timeout=timeout)
-                    _, arabic_fonts = parse_hafs_archive(archive)
-
             translation_data = None
             if translation_count == 0:
                 print("Downloading the complete QuranEnc Chichewa translation...")
@@ -264,11 +250,8 @@ def install(
                         f"Arabic={final_arabic}, Chichewa={final_translation}, "
                         f"Hadith={final_hadith}."
                     )
-                # All downloads, imports, and database checks have succeeded.
-                # Install matching fonts immediately before committing.
-                if arabic_fonts is not None:
-                    install_font_assets(database, arabic_fonts)
-
+                # QuranEnc's CSV text is permitted; the bundled KFGQPC font is
+                # deliberately not installed or redistributed.
                 conn.execute("RELEASE SAVEPOINT first_run_setup")
                 conn.commit()
             except Exception:

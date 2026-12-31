@@ -34,16 +34,16 @@ List all 114 Surahs:
 quran-cli ls
 ```
 
-Read one verse:
+Read one verse. Both Quran Foundation transliteration and Chichewa translation are displayed by default:
 
 ```bash
 quran-cli read 1:1
 ```
 
-Read one verse with the Chichewa translation:
+Read a full Surah in the same two-layer format:
 
 ```bash
-quran-cli read 1:1 --language nya
+quran-cli surah read 1
 ```
 
 The Chichewa translation is labelled with its provider version and source, for example:
@@ -54,23 +54,13 @@ Chichewa Translation - Khalid Ibrahim Batyala, version 1.0.0. Source: QuranEnc.c
 
 The version is read from QuranEnc's translation catalogue when the dataset is imported and stored with the local edition metadata. Before each release, verify the current edition and version on the [QuranEnc Chichewa page](https://quranenc.com/en/browse/chichewa_betala).
 
-## Arabic terminal rendering
+## Two-layer reading output
 
-The source Quran text remains unchanged in SQLite. For display, the CLI applies Arabic letter shaping and right-to-left ordering. In automatic mode, Arabic is omitted from non-interactive or non-UTF-8 output rather than displaying potentially misleading text.
+The reader displays only:
+- **Transliteration:** Quran Foundation Arabic pronunciation rendered in Latin letters.
+- **Chichewa:** the QuranEnc translation of the verse's meaning.
 
-If your UTF-8 terminal supports Arabic glyphs but automatic mode suppresses it, force display:
-
-```bash
-QURAN_CLI_ARABIC=on quran-cli s 1
-```
-
-If your terminal cannot render Arabic correctly, suppress it explicitly:
-
-```bash
-QURAN_CLI_ARABIC=off quran-cli s 1
-```
-
-The `arabic-reshaper` and `python-bidi` dependencies are installed with the package. These affect terminal presentation only; they do not modify the stored Quran text.
+Arabic script is not displayed by the reading commands. Each command prints the source attribution once, not after every verse. Use `--language` only when selecting another imported translation edition.
 
 Read an entire Surah:
 
@@ -112,6 +102,6 @@ quran-cli --database /path/to/quran.db ls
 - Downloaded datasets are stored locally and are not bundled in the Git repository.
 - Existing complete datasets are not downloaded again during setup.
 - Incomplete or inconsistent Quran and translation datasets are rejected rather than silently overwritten or mixed with another edition.
-- Translation display requires the relevant edition to be imported; the default setup includes Chichewa (nya).
+- Reading commands show Chichewa (nya) by default; the translation must be imported. The default setup includes the complete QuranEnc Chichewa edition.
 - Arabic search uses SQLite FTS5. Translation search uses literal substring matching and can be filtered by language.
 - Source attribution and content license metadata are retained in the database. Keep the applicable notices with any redistribution permitted by the providers.

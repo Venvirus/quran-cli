@@ -153,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
 
     meta = payload["metadata"]
     print(f"Imported {count} {meta['language_code']} translation verses.")
-    print(f"Source: {meta['source_name']} — {meta['translator']}")
+    print(f"Source: {meta['source_name']}: {meta['translator']}")
     print(f"Database: {args.database}")
     return 0
 
