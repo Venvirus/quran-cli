@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(f"Imported {count} Tanzil Uthmani verses across 114 Surahs.")
-    print("Source: Tanzil Project — https://tanzil.net/")
+    print("Source: Tanzil Project, https://tanzil.net/")
     print(f"Database: {args.database}")
     print("Preserve the Tanzil copyright notice and do not modify the source text.")
     return 0
