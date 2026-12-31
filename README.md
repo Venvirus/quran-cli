@@ -93,3 +93,22 @@ Contributions are welcome. Areas of improvement include:
 <p align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&color=0:14b8a6,100:0f766e&height=120&section=footer"/>
 </p>
+
+## Quran text translations (new)
+
+quran-cli now includes an independent QuranEnc integration for downloading
+published translations into a local SQLite database. The existing Chichewa
+audio player and playback controls remain unchanged.
+
+See [ISLAMHOUSE.md](ISLAMHOUSE.md) for setup, commands, attribution, update
+requirements, and content-handling conditions.
+
+Quick start:
+
+```sh
+python quranenc.py list --language en
+python quranenc.py sync english_rwwad --surah 1
+python quranenc.py read 1 --translation english_rwwad
+```
+
+Downloaded translations are runtime data and must not be committed to Git.
