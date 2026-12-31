@@ -234,6 +234,11 @@ def command_setup(args) -> int:
     return 0
 
 
+def command_ui(args) -> int:
+    from .tui import run
+    return run(args.database)
+
+
 def command_init(args) -> int:
     path = initialize_database(args.database)
     print(f"Database initialized: {path}")
@@ -733,6 +738,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     latin_read_parser.add_argument("reference")
     latin_read_parser.set_defaults(handler=command_transliteration_read)
+
+    ui_parser = commands.add_parser(
+        "ui", aliases=["tui"], help="open the interactive terminal reader"
+    )
+    ui_parser.set_defaults(handler=command_ui)
 
     init_parser = commands.add_parser(
         "init", help="initialize the local database"
