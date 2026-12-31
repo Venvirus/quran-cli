@@ -134,7 +134,7 @@ def _print_translation_header(editions) -> None:
         else:
             label = language
         if language == "nya" and edition["version"]:
-            version = edition["version"].removeprefix("V")
+            version = edition["version"].removeprefix("V").removeprefix("v")
             print(
                 f"  Chichewa Translation - {edition['translator']}, "
                 f"version {version}. Source: QuranEnc.com"
