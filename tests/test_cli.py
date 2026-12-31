@@ -101,3 +101,119 @@ def test_translation_search_no_match_and_invalid_limit(tmp_path, capsys):
         "--database", str(db), "translation", "search", "word", "--limit", "0",
     ]) == 2
     assert "Search limit" in capsys.readouterr().err
+
+
+
+
+def prepared_hadith_db(tmp_path):
+    db = prepared_db(tmp_path)
+
+    with open_database(db) as conn:
+        conn.execute(
+            """
+            INSERT INTO hadith_collections
+                (collection_key, name, language_code, source_name)
+            VALUES ('hadeethenc-en', 'HadeethEnc English', 'en', 'HadeethEnc')
+            """
+        )
+        collection_id = conn.execute(
+            "SELECT id FROM hadith_collections WHERE collection_key = ?",
+            ("hadeethenc-en",),
+        ).fetchone()["id"]
+
+        conn.execute(
+            """
+            INSERT INTO hadith_entries
+                (collection_id, hadith_reference, language_code,
+                 text, grading, source_record_id, title,
+                 explanation, arabic_text, source_attribution)
+            VALUES (?, '1751', 'en', ?, ?, 1751, ?, ?, ?, ?)
+            """,
+            (
+                collection_id,
+                "Test Hadith about prayer.",
+                "Authentic",
+                "The importance of prayer",
+                "Prayer is important.",
+                "حديث تجريبي",
+                "HadeethEnc",
+            ),
+        )
+
+    return db
+
+
+def test_hadith_list_shows_imported_collection(tmp_path, capsys):
+    db = prepared_hadith_db(tmp_path)
+
+    assert main(["--database", str(db), "hadith", "list"]) == 0
+
+    output = capsys.readouterr().out
+    assert "HadeethEnc English" in output
+    assert "HadeethEnc" in output
+    assert "en" in output
+
+
+def prepared_hadith_db(tmp_path):
+    db = prepared_db(tmp_path)
+
+    with open_database(db) as conn:
+        conn.execute(
+            """
+            INSERT INTO hadith_collections
+                (collection_key, name, language_code, source_name)
+            VALUES ('hadeethenc-en', 'HadeethEnc English', 'en', 'HadeethEnc')
+            """
+        )
+        collection_id = conn.execute(
+            "SELECT id FROM hadith_collections WHERE collection_key = ?",
+            ("hadeethenc-en",),
+        ).fetchone()["id"]
+
+        conn.execute(
+            """
+            INSERT INTO hadith_entries
+                (collection_id, hadith_reference, language_code,
+                 text, grading, source_record_id, title,
+                 explanation, arabic_text, source_attribution)
+            VALUES (?, '1751', 'en', ?, ?, 1751, ?, ?, ?, ?)
+            """,
+            (
+                collection_id,
+                "Test Hadith about prayer.",
+                "Authentic",
+                "The importance of prayer",
+                "Prayer is important.",
+                "حديث تجريبي",
+                "HadeethEnc",
+            ),
+        )
+
+    return db
+
+
+def test_hadith_list_shows_imported_collection(tmp_path, capsys):
+    db = prepared_hadith_db(tmp_path)
+
+    assert main(["--database", str(db), "hadith", "list"]) == 0
+
+    output = capsys.readouterr().out
+    assert "HadeethEnc English" in output
+    assert "HadeethEnc" in output
+    assert "en" in output
+
+
+def test_hadith_read_displays_record_details(tmp_path, capsys):
+    db = prepared_hadith_db(tmp_path)
+
+    assert main([
+        "--database", str(db), "hadith", "read", "1751"
+    ]) == 0
+
+    output = capsys.readouterr().out
+    assert "The importance of prayer" in output
+    assert "Test Hadith about prayer." in output
+    assert "Authentic" in output
+    assert "Prayer is important." in output
+    assert "حديث تجريبي" in output
+    assert "HadeethEnc" in output

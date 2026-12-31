@@ -86,21 +86,86 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(verse["arabic_text"], original)
 
 
-    def test_v2_database_migrates_provenance_table(self):
+    def test_v2_database_migrates_to_version_4(self):
         legacy_path = Path(self.temp_dir.name) / "legacy-v2.db"
         conn = sqlite3.connect(legacy_path)
+
+        conn.execute("""
+            CREATE TABLE hadith_collections (
+                id INTEGER PRIMARY KEY,
+                collection_key TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                language_code TEXT,
+                source_name TEXT NOT NULL,
+                source_url TEXT,
+                license TEXT,
+                attribution TEXT
+            )
+        """)
+
+        conn.execute("""
+            CREATE TABLE hadith_entries (
+                id INTEGER PRIMARY KEY,
+                collection_id INTEGER NOT NULL REFERENCES hadith_collections(id),
+                hadith_reference TEXT NOT NULL,
+                language_code TEXT NOT NULL,
+                narrator TEXT,
+                text TEXT NOT NULL,
+                grading TEXT,
+                source_url TEXT,
+                UNIQUE (collection_id, hadith_reference, language_code)
+            )
+        """)
+
         conn.execute("PRAGMA user_version = 2")
         conn.commit()
         conn.close()
 
         initialize_database(legacy_path)
+
         with open_database(legacy_path) as conn:
-            version = conn.execute("PRAGMA user_version").fetchone()[0]
-            source_table = conn.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='content_sources'"
-            ).fetchone()
-        self.assertEqual(version, 3)
+            version = conn.execute(
+                "PRAGMA user_version"
+            ).fetchone()[0]
+
+            source_table = conn.execute("""
+                SELECT name FROM sqlite_master
+                WHERE type='table' AND name='content_sources'
+            """).fetchone()
+
+            categories_table = conn.execute("""
+                SELECT name FROM sqlite_master
+                WHERE type='table' AND name='hadith_categories'
+            """).fetchone()
+
+            category_entries_table = conn.execute("""
+                SELECT name FROM sqlite_master
+                WHERE type='table' AND name='hadith_category_entries'
+            """).fetchone()
+
+            columns = {
+                row["name"]
+                for row in conn.execute(
+                    "PRAGMA table_info(hadith_entries)"
+                ).fetchall()
+            }
+
+        self.assertEqual(version, 4)
         self.assertIsNotNone(source_table)
+        self.assertIsNotNone(categories_table)
+        self.assertIsNotNone(category_entries_table)
+
+        expected_columns = {
+            "source_record_id",
+            "title",
+            "explanation",
+            "hints",
+            "arabic_text",
+            "source_attribution",
+            "original_order",
+            "ar_version",
+        }
+        self.assertTrue(expected_columns.issubset(columns))
 
     def test_import_preserves_exact_source_text(self):
         original = "  الْحَمْدُ لِلَّهِ  "

@@ -8,6 +8,7 @@ from quran_cli.import_quranenc_chichewa import (
     LANGUAGE_CODE,
     SOURCE_NAME,
     TRANSLATOR,
+    fetch_metadata,
     import_quranenc_translation,
     validate_complete_dataset,
     validate_surah_payload,
@@ -25,6 +26,147 @@ def complete_rows():
         for surah, count in enumerate(EXPECTED_AYAH_COUNTS, 1)
         for ayah in range(1, count + 1)
     ]
+
+
+
+def valid_surah_one_payload():
+    return {
+        "result": [
+            {
+                "sura": "1",
+                "aya": str(ayah),
+                "translation": f"text {ayah}",
+                "footnotes": "",
+            }
+            for ayah in range(1, 8)
+        ]
+    }
+
+
+def test_fetch_metadata_uses_catalogue_metadata(monkeypatch):
+    payload = {
+        "translations": [
+            {
+                "key": "chichewa_betala",
+                "version": "V2.0.0",
+                "last_update": "2026-01-15",
+                "title": "Chichewa Translation",
+            }
+        ]
+    }
+
+    def fake_request(url, timeout):
+        return payload
+
+    monkeypatch.setattr(
+        "quran_cli.import_quranenc_chichewa._request_json",
+        fake_request,
+    )
+
+    assert fetch_metadata() == {
+        "version": "V2.0.0",
+        "last_update": "2026-01-15",
+        "title": "Chichewa Translation",
+    }
+
+
+def test_fetch_metadata_uses_fallback_when_catalogue_omits_translation(monkeypatch):
+    requested_urls = []
+
+    def fake_request(url, timeout):
+        requested_urls.append(url)
+
+        if "translations/list/" in url:
+            return {"translations": []}
+
+        return valid_surah_one_payload()
+
+    monkeypatch.setattr(
+        "quran_cli.import_quranenc_chichewa._request_json",
+        fake_request,
+    )
+
+    assert fetch_metadata() == {
+        "version": "unknown",
+        "last_update": None,
+        "title": "Chichewa Translation",
+    }
+
+    assert requested_urls == [
+        "https://quranenc.com/api/v1/translations/list/?localization=en",
+        "https://quranenc.com/api/v1/translation/sura/chichewa_betala/1",
+    ]
+
+
+def test_fetch_metadata_rejects_malformed_catalogue(monkeypatch):
+    def fake_request(url, timeout):
+        return {"unexpected": []}
+
+    monkeypatch.setattr(
+        "quran_cli.import_quranenc_chichewa._request_json",
+        fake_request,
+    )
+
+    with pytest.raises(ValidationError, match="translations"):
+        fetch_metadata()
+
+
+def test_fetch_metadata_rejects_missing_version(monkeypatch):
+    payload = {
+        "translations": [
+            {
+                "key": "chichewa_betala",
+                "last_update": "2026-01-15",
+                "title": "Chichewa Translation",
+            }
+        ]
+    }
+
+    def fake_request(url, timeout):
+        return payload
+
+    monkeypatch.setattr(
+        "quran_cli.import_quranenc_chichewa._request_json",
+        fake_request,
+    )
+
+    with pytest.raises(ValidationError, match="version"):
+        fetch_metadata()
+
+
+def test_fetch_metadata_rejects_duplicate_catalogue_entries(monkeypatch):
+    edition = {
+        "key": "chichewa_betala",
+        "version": "V2.0.0",
+        "last_update": "2026-01-15",
+        "title": "Chichewa Translation",
+    }
+
+    def fake_request(url, timeout):
+        return {"translations": [edition, edition.copy()]}
+
+    monkeypatch.setattr(
+        "quran_cli.import_quranenc_chichewa._request_json",
+        fake_request,
+    )
+
+    with pytest.raises(ValidationError, match="multiple"):
+        fetch_metadata()
+
+
+def test_fetch_metadata_rejects_invalid_fallback_endpoint(monkeypatch):
+    def fake_request(url, timeout):
+        if "translations/list/" in url:
+            return {"translations": []}
+        return {"result": []}
+
+    monkeypatch.setattr(
+        "quran_cli.import_quranenc_chichewa._request_json",
+        fake_request,
+    )
+
+    with pytest.raises(ValidationError):
+        fetch_metadata()
 
 
 def test_expected_reference_set_is_6236():

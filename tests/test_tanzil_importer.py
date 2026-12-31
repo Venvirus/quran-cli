@@ -56,3 +56,45 @@ def test_tanzil_cli_requires_explicit_uthmani_confirmation():
     with pytest.raises(SystemExit) as exc:
         main(["does-not-need-to-exist.txt"])
     assert exc.value.code == 2
+
+
+def test_project_database_matches_tanzil_source_exactly():
+    project_root = Path(__file__).resolve().parents[1]
+    source_file = project_root / "quran-uthmani.txt"
+    database_file = project_root / "data" / "quran.db"
+
+    if not source_file.exists() or not database_file.exists():
+        pytest.skip("Project Tanzil source or database is unavailable")
+
+    from quran_cli.database import open_database
+
+    payload = load_tanzil_txt(source_file)
+
+    source = {
+        (verse["surah_number"], verse["ayah_number"]): verse["arabic_text"]
+        for verse in payload["verses"]
+    }
+
+    with open_database(database_file) as conn:
+        rows = conn.execute("""
+            SELECT surah_number, ayah_number, arabic_text
+            FROM verses
+        """).fetchall()
+
+    database = {
+        (row["surah_number"], row["ayah_number"]): row["arabic_text"]
+        for row in rows
+    }
+
+    assert len(source) == 6236
+    assert len(database) == 6236
+    assert len(source) == len(payload["verses"]), "Duplicate source references"
+
+    assert source.keys() == database.keys(), "Verse references differ"
+
+    mismatches = [
+        key for key in source
+        if source[key] != database[key]
+    ]
+
+    assert not mismatches, f"Arabic text mismatches: {mismatches[:5]}"

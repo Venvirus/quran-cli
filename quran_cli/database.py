@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterable, Iterator, Mapping, Any
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 DEFAULT_DATABASE = Path("data") / "quran.db"
 
 
@@ -28,12 +28,13 @@ class DuplicateVerseError(DatabaseError):
 
 
 def normalize_arabic_for_search(text: str) -> str:
-    """Remove Arabic vowel marks and tatweel for search only.
+    """Normalize Arabic spelling for search without changing canonical text.
 
-    The canonical Arabic text is retained byte-for-byte in arabic_text and is
-    never replaced by this normalized search representation.
+    Remove vowel marks and tatweel, and map Alef Wasla to ordinary Alef.
+    This function is used only for the separate search_text representation.
     """
     normalized = unicodedata.normalize("NFC", text)
+    normalized = normalized.replace("\u0671", "\u0627")
     return "".join(
         char for char in normalized
         if char != "\u0640" and unicodedata.category(char) != "Mn"
@@ -184,7 +185,7 @@ def initialize_database(database: str | Path = DEFAULT_DATABASE) -> Path | str:
                 "INSERT OR IGNORE INTO surahs (surah_number) VALUES (?)",
                 ((number,) for number in range(1, 115)),
             )
-            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            conn.execute("PRAGMA user_version = 3")
         elif version == 1:
             # Upgrade existing databases without discarding their canonical text.
             conn.execute("DROP TRIGGER IF EXISTS verses_ai")
@@ -220,7 +221,7 @@ def initialize_database(database: str | Path = DEFAULT_DATABASE) -> Path | str:
                 """
             )
             conn.execute("INSERT INTO verse_fts(verse_fts) VALUES ('rebuild')")
-            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            conn.execute("PRAGMA user_version = 3")
         elif version == 2:
             conn.execute(
                 """
@@ -236,7 +237,77 @@ def initialize_database(database: str | Path = DEFAULT_DATABASE) -> Path | str:
                 )
                 """
             )
-            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            conn.execute("PRAGMA user_version = 3")
+
+        current_version = conn.execute(
+            "PRAGMA user_version"
+        ).fetchone()[0]
+
+        if current_version == 3:
+            conn.execute(
+                "ALTER TABLE hadith_entries ADD COLUMN source_record_id INTEGER"
+            )
+            conn.execute(
+                "ALTER TABLE hadith_entries ADD COLUMN title TEXT"
+            )
+            conn.execute(
+                "ALTER TABLE hadith_entries ADD COLUMN explanation TEXT"
+            )
+            conn.execute(
+                "ALTER TABLE hadith_entries ADD COLUMN hints TEXT"
+            )
+            conn.execute(
+                "ALTER TABLE hadith_entries ADD COLUMN arabic_text TEXT"
+            )
+            conn.execute(
+                "ALTER TABLE hadith_entries ADD COLUMN source_attribution TEXT"
+            )
+            conn.execute(
+                "ALTER TABLE hadith_entries ADD COLUMN original_order INTEGER"
+            )
+            conn.execute(
+                "ALTER TABLE hadith_entries ADD COLUMN ar_version INTEGER"
+            )
+
+            conn.execute("""
+                CREATE UNIQUE INDEX idx_hadith_source_record
+                ON hadith_entries(collection_id, source_record_id)
+                WHERE source_record_id IS NOT NULL
+            """)
+
+            conn.execute("""
+                CREATE TABLE hadith_categories (
+                    id INTEGER PRIMARY KEY,
+                    collection_id INTEGER NOT NULL
+                        REFERENCES hadith_collections(id),
+                    source_category_id INTEGER NOT NULL,
+                    title TEXT NOT NULL,
+                    num INTEGER NOT NULL DEFAULT 0,
+                    parent_source_category_id INTEGER NOT NULL DEFAULT 0,
+                    UNIQUE (collection_id, source_category_id)
+                )
+            """)
+
+            conn.execute("""
+                CREATE TABLE hadith_category_entries (
+                    category_id INTEGER NOT NULL
+                        REFERENCES hadith_categories(id),
+                    hadith_entry_id INTEGER NOT NULL
+                        REFERENCES hadith_entries(id),
+                    PRIMARY KEY (category_id, hadith_entry_id)
+                )
+            """)
+
+            conn.execute("""
+                CREATE INDEX idx_hadith_categories_parent
+                ON hadith_categories(
+                    collection_id, parent_source_category_id
+                )
+            """)
+
+            conn.execute(
+                "PRAGMA user_version = 4"
+            )
 
         conn.execute(
             """

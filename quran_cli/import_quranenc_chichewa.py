@@ -23,6 +23,10 @@ TRANSLATOR = "Khalid Ibrahim Batyala"
 SOURCE_NAME = "QuranEnc.com"
 SOURCE_URL = "https://quranenc.com/en/browse/chichewa_betala"
 API_BASE = "https://quranenc.com/api/v1"
+
+FALLBACK_VERSION = "unknown"
+FALLBACK_LAST_UPDATE = None
+FALLBACK_TITLE = "Chichewa Translation"
 ATTRIBUTION = (
     "Translation of the meanings of the Noble Quran: Chichewa translation "
     "by Khalid Ibrahim Batyala. Published by QuranEnc.com. "
@@ -61,26 +65,51 @@ def _request_json(url: str, timeout: float = 30.0, attempts: int = 3) -> Any:
 
 
 def fetch_metadata(timeout: float = 30.0) -> dict[str, Any]:
-    """Fetch the current QuranEnc edition metadata rather than guessing its version."""
+    """Fetch catalogue metadata or verify the direct Chichewa API endpoint."""
     url = f"{API_BASE}/translations/list/?localization=en"
     payload = _request_json(url, timeout=timeout)
+
     editions = payload.get("translations") if isinstance(payload, dict) else None
     if not isinstance(editions, list):
-        raise ValidationError("QuranEnc translation-list response has no translations array.")
-    matches = [item for item in editions
-               if isinstance(item, dict) and item.get("key") == TRANSLATION_KEY]
-    if len(matches) != 1:
         raise ValidationError(
-            f"Expected one QuranEnc edition named {TRANSLATION_KEY}; found {len(matches)}."
+            "QuranEnc translation-list response has no translations array."
         )
-    edition = matches[0]
-    version = edition.get("version")
-    if not isinstance(version, str) or not version.strip():
-        raise ValidationError("QuranEnc did not provide a non-empty edition version.")
+
+    matches = [
+        item for item in editions
+        if isinstance(item, dict) and item.get("key") == TRANSLATION_KEY
+    ]
+
+    if len(matches) > 1:
+        raise ValidationError(
+            f"QuranEnc catalogue contains multiple editions named {TRANSLATION_KEY}."
+        )
+
+    if len(matches) == 1:
+        edition = matches[0]
+        version = edition.get("version")
+
+        if not isinstance(version, str) or not version.strip():
+            raise ValidationError(
+                "QuranEnc did not provide a non-empty edition version."
+            )
+
+        return {
+            "version": version,
+            "last_update": edition.get("last_update"),
+            "title": edition.get("title") or FALLBACK_TITLE,
+        }
+
+    # The catalogue does not list this edition.
+    # Verify the actual Chichewa translation endpoint before proceeding.
+    probe_url = f"{API_BASE}/translation/sura/{TRANSLATION_KEY}/1"
+    probe_payload = _request_json(probe_url, timeout=timeout)
+    validate_surah_payload(1, probe_payload)
+
     return {
-        "version": version,
-        "last_update": edition.get("last_update"),
-        "title": edition.get("title") or "Chichewa Translation",
+        "version": FALLBACK_VERSION,
+        "last_update": FALLBACK_LAST_UPDATE,
+        "title": FALLBACK_TITLE,
     }
 
 
@@ -205,7 +234,7 @@ def import_quranenc_translation(
     last_update = metadata.get("last_update")
     source_detail = (
         f"{ATTRIBUTION} Edition version: {version}. "
-        f"Last update (QuranEnc metadata): {last_update!s}."
+        f"Last update: {last_update if last_update is not None else 'Not provided'}."
     )
     try:
         conn.execute("SAVEPOINT import_quranenc_chichewa")
@@ -346,7 +375,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Imported and verified {count:,} Chichewa translation ayahs.")
     print(f"Translator: {TRANSLATOR}")
     print(f"Publisher: {SOURCE_NAME}")
-    print(f"Edition: {metadata['version']} (last update: {metadata.get('last_update')})")
+    print(
+        f"Edition: {metadata['version']} "
+        f"(last update: {metadata.get('last_update') or 'not provided'})"
+    )
     print("Reference validation: 6,236/6,236; all 114 Surahs.")
     print("SQLite integrity: ok; foreign-key errors: 0; footnote records: 6,236.")
     print(f"Database: {args.database}")
