@@ -69,7 +69,7 @@ def _mpv_request(command):
     client.settimeout(0.5)
     try:
         client.connect(str(_runtime_dir() / "mpv-audio.sock"))
-        client.sendall((json.dumps({"command": command, "request_id": 1}) + "\\n").encode())
+        client.sendall((json.dumps({"command": command, "request_id": 1}) + "\n").encode())
         response = client.makefile("r", encoding="utf-8").readline()
         if not response:
             return None
