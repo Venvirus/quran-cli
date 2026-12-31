@@ -145,4 +145,9 @@ def run() -> None:
                 playing = False
                 message = "Playback stopped"
 
-    curses.wrapper(app)
+    try:
+        curses.wrapper(app)
+    finally:
+        # The terminal UI owns the playback session: do not leave audio running
+        # after the user exits, including when curses exits with an exception.
+        audio.playback_control("stop")
