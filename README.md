@@ -267,7 +267,7 @@ quran-cli audio resume
 quran-cli audio stop
 ```
 
-Audio playback requires `mpv`. The CLI runs it in the background and communicates through a local Unix socket. EveryAyah streams the selected files and builds a temporary playlist for complete-Surah playback. Chichewa audio remains separate and unchanged. Set `QURAN_CLI_AUDIO_CATALOG` if your `quran.json` catalogue is stored outside the project or standard install locations.
+Audio playback requires `mpv`. The CLI runs it in the background and communicates through a local Unix socket. EveryAyah and Quran Foundation build temporary playlists for complete-Surah playback. Quran Foundation requires `QF_CLIENT_ID` and `QF_CLIENT_SECRET` environment variables and an API application authorized for the separate `content.audio.read` scope. Its numeric recitation IDs come from the Quran Foundation catalogue and are not chapter-reciter IDs. Chichewa audio remains separate and unchanged. Set `QURAN_CLI_AUDIO_CATALOG` if your `quran.json` catalogue is stored outside the project or standard install locations.
 
 ## 🎮 Original audio player
 
