@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -129,6 +130,11 @@ def command_setup(args) -> int:
     print(f"HadeethEnc English Hadith records: {result['hadith']:,}")
     print(f"Local database: {result['database']}")
     print("Your content is now stored locally for offline reading.")
+    print("\nCONTENT ATTRIBUTION")
+    print("Arabic Quran text: Tanzil Project (https://tanzil.net)")
+    print("Chichewa translation: QuranEnc (https://quranenc.com)")
+    print("English Hadith: HadeethEnc (https://hadeethenc.com)")
+    print("Please retain source attribution when using or redistributing content.")
     return 0
 
 
@@ -647,6 +653,7 @@ def main(argv: list[str] | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
     if not argv:
+        print("No command supplied. Starting first-run content setup...")
         argv = ["setup"]
     args = parser.parse_args(argv)
 
@@ -654,7 +661,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command not in {"init", "setup"}:
             initialize_database(args.database)
         return args.handler(args)
-    except (DatabaseError, ValidationError, OSError) as exc:
+    except (DatabaseError, ValidationError, OSError, sqlite3.Error) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
