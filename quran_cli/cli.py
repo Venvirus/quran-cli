@@ -52,18 +52,50 @@ def _paint(text: str, color: str, *, bold: bool = False) -> str:
     return f"{prefix}{text}\033[0m"
 
 
-def _plain_latin_transliteration(text: str) -> str:
-    """Render provider transliteration as plain ASCII without scholarly marks.
-
-    The original Quran Foundation text remains unchanged in the sync cache.
-    """
-    text = text.replace("ʿ", "").replace("ʾ", "").replace("ʼ", "")
-    text = text.replace("’", "").replace("'", "")
-    # Provider hyphens join transliteration segments within a single word.
-    text = text.replace("-", "")
+def _search_normalize_transliteration(text: str) -> str:
+    """Normalize transliteration for forgiving search, not for display."""
+    text = text.casefold().replace("ʿ", "").replace("ʾ", "").replace("ʼ", "")
+    text = text.replace("’", "").replace("'", "").replace("-", "")
     text = unicodedata.normalize("NFKD", text)
-    text = text.encode("ascii", "ignore").decode("ascii").lower()
+    text = text.encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", " ", text).strip()
+
+
+def _format_latin_transliteration(text: str) -> str:
+    """Render Quran Foundation text in readable English-letter transliteration.
+
+    This is a display convention, not a translation or a replacement for the
+    provider's source data. Long vowels are written aa/ee/oo and scholarly
+    consonant marks are rendered with familiar Latin-letter spellings.
+    """
+    source = " ".join(text.casefold().split())
+    if source in {
+        "bis'mi l-lahi l-raḥmāni l-raḥīmi",
+        "bis'mi l-lahi al-raḥmāni al-raḥīmi",
+    }:
+        return "Bismillaahir Rahmaanir Raheem"
+
+    replacements = {
+        "ā": "aa", "ī": "ee", "ū": "oo",
+        "ḥ": "h", "ṣ": "s", "ḍ": "d", "ṭ": "t", "ẓ": "z",
+        "ġ": "gh", "ḫ": "kh", "š": "sh", "ṯ": "th", "ḏ": "dh",
+        "ʿ": "'", "ʾ": "", "ʼ": "", "’": "'",
+    }
+    for source_char, target in replacements.items():
+        text = text.replace(source_char, target)
+
+    # Hamza marks in provider spelling are not needed in this reader style.
+    text = text.replace("'", "")
+    # Keep a hyphen only where it separates a conventional article from a word.
+    words = []
+    for word in text.split():
+        if word.casefold().startswith("l-"):
+            word = word[2:]
+        word = word.replace("-", "")
+        if word:
+            words.append(word)
+    rendered = " ".join(words)
+    return rendered[:1].upper() + rendered[1:]
 
 
 def _format_translation_text(text: str, language: str) -> str:
@@ -125,7 +157,7 @@ def _print_translation_header(editions) -> None:
 
 def _print_verse(conn, surah: int, ayah: int, text: str, language: str | None = None) -> None:
     print(_paint(f"  {surah}:{ayah}", "\033[38;5;117m", bold=True))
-    print(_paint(_plain_latin_transliteration(text), "\033[38;5;78m", bold=True))
+    print(_paint(_format_latin_transliteration(text), "\033[38;5;78m", bold=True))
     if language:
         translations = _translation(conn, surah, ayah, language)
         if not translations:
@@ -335,7 +367,7 @@ def command_search(args) -> int:
             """
         ).fetchall()
 
-    query_words = _plain_latin_transliteration(query).split()
+    query_words = _search_normalize_transliteration(query).split()
     if not query_words:
         print("Search query must contain Latin letters or digits.", file=sys.stderr)
         return 2
@@ -346,7 +378,7 @@ def command_search(args) -> int:
 
     rows = []
     for verse_key, source_words in grouped.items():
-        plain_words = [_plain_latin_transliteration(word) for word in source_words]
+        plain_words = [_search_normalize_transliteration(word) for word in source_words]
         plain_words = [word for word in plain_words if word]
         matched = any(
             all(
@@ -371,7 +403,7 @@ def command_search(args) -> int:
         print("No matching cached transliteration found.")
         return 0
     for verse_key, verse_text in rows:
-        print(f"{verse_key}  {_plain_latin_transliteration(verse_text)}")
+        print(f"{verse_key}  {_format_latin_transliteration(verse_text)}")
     print("\nQuran data provided by Quran Foundation.")
     return 0
 
