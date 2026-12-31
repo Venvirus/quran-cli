@@ -1,95 +1,298 @@
-<p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f766e,100:14b8a6&height=140&section=header"/>
-</p>
+<div align="center">
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Quran-CLI%20Player-0d9488?style=for-the-badge"/>
-  <img src="https://img.shields.io/badge/Terminal-Powered-black?style=for-the-badge"/>
-  <img src="https://img.shields.io/badge/Status-Active-success?style=for-the-badge"/>
-</p>
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:064e3b,45:0f766e,100:14b8a6&height=190&section=header&text=Quran%20CLI&fontSize=52&fontColor=ffffff&fontAlignY=38&desc=Read.%20Learn.%20Stay%20Connected.&descAlignY=60&descSize=18" width="100%" alt="Quran CLI banner" />
 
-<br/>
+  <p><strong>Quran reading, translations, Hadith and audio, brought together in your terminal.</strong></p>
 
-<h1 align="center">🕌 Quran CLI Player</h1>
+  <p>
+    <img src="https://img.shields.io/badge/Python-3.x-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3" />
+    <img src="https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite" />
+    <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Termux-2ea44f?style=flat-square" alt="Linux and Termux" />
+    <img src="https://img.shields.io/badge/Status-Active%20Development-e0a12d?style=flat-square" alt="Active development" />
+  </p>
 
-<p align="center">
-A lightweight and elegant Qur’an audio player designed for the terminal,  
-focused on performance, clarity, and a smooth listening experience.
-</p>
+  <p>
+    <a href="#-overview">Overview</a> ·
+    <a href="#-features">Features</a> ·
+    <a href="#-quick-start">Quick start</a> ·
+    <a href="#-data-import">Data import</a> ·
+    <a href="#-roadmap">Roadmap</a> ·
+    <a href="#-contributing">Contributing</a>
+  </p>
 
+</div>
 
-## Features
+---
 
-- 🎧 72 Surahs (Chichewa audio collection)  
-- 🔄 Autoplay next Surah  
-- ⏯️ Pause and resume playback    
-- ⚡ Lightweight and fast  
-- 🖥️ Built for Termux and Linux environments  
-- 🔊 High-quality audio playback using `mpv`  
+## 🕌 Overview
 
+**Quran CLI** is an offline-first command-line project bringing Quran reading, translations, Hadith content and audio playback into a lightweight terminal workflow.
 
-## Scope
+The repository contains two complementary components:
 
-This version currently supports **72 Surahs (Chichewa)**.  
-Full Qur’an (114 Surahs) support will be added in future updates.
+| Component | What it provides |
+| --- | --- |
+| **Original audio player** | A 72-entry Chichewa audio collection, playback controls, autoplay and `mpv` integration. |
+| **Offline reader** | A SQLite-backed data layer, Surah and verse reading, translation display and Hadith collection browsing. |
 
+> [!IMPORTANT]
+> This project is under active development. On first run, the CLI downloads and validates the supported Quran, translation and Hadith datasets into a local SQLite database. Quran and Hadith content databases are **not** committed to this repository.
 
-## Controls
+## ✨ Features
 
-- ↑ / ↓ → Navigate Surahs  
-- ENTER → Play selected Surah  
-- SPACE → Pause / Resume  
-- n → Next Surah  
-- q → Quit  
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>📖 Quran reader</h3>
+      <ul>
+        <li>114-Surah catalogue with Arabic and English names</li>
+        <li>Read individual verses or an entire imported Surah</li>
+        <li>Arabic verse search with SQLite FTS5</li>
+        <li>Imported-verse counts and availability checks</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🌍 Translations</h3>
+      <ul>
+        <li>Structured translation importer</li>
+        <li>Language and translator metadata</li>
+        <li>Display translations beside Arabic text</li>
+        <li>List editions and search translation text</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>📚 Hadith</h3>
+      <ul>
+        <li>HadeethEnc English SQLite importer</li>
+        <li>Validation of records and category relationships</li>
+        <li>Arabic text, grading and explanations</li>
+        <li>List collections and read by reference</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🎧 Audio player</h3>
+      <ul>
+        <li>72 Chichewa audio entries</li>
+        <li>Autoplay next track</li>
+        <li>Pause and resume playback</li>
+        <li>Terminal controls with <code>mpv</code></li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
+### Built around local data
 
-## Architecture
+- **SQLite storage:** no hosted database service is required.
+- **Source provenance:** imported datasets retain source and attribution metadata.
+- **Separate content models:** Quran text, translations, Hadith and audio are stored independently.
+- **No fabricated text:** the reader displays imported content and reports missing content as unavailable.
 
-- UI Layer → Terminal-based interface  
-- Audio Engine → mpv for playback  
-- Data Source → JSON-based Surah list  
-- Control System → Real-time command handling  
+The original audio player remains separate from the new Quran text database. Automatic audio-to-Surah integration is still planned. Tafsir support is also planned; no Tafsir dataset or reader is currently included.
 
+## 🚀 Quick start
 
-## Quick Start
+### Requirements
 
-1. Clone the repository  
-2. Install dependencies (Python + mpv)  
-3. Run the application using the main script  
+- Python 3
+- `mpv` for audio playback
 
+Clone the repository and enter the project directory:
 
-## Roadmap
+```bash
+git clone https://github.com/Venvirus/quran-cli.git
+cd quran-cli
+```
 
-- Supports only 72 Surah
-– Arabic – Chichewa Recitation   
-- Offline download mode  
-- Mobile application support  
-- Streaming and cloud integration  
+Create and activate a virtual environment (recommended):
 
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
-## Contributing
+Install the CLI into the virtual environment:
 
-Contributions are welcome. Areas of improvement include:
+```bash
+python -m pip install -e .
+```
 
-- UI/UX enhancements  
-- Performance optimization  
-- Feature expansion  
-- Audio quality improvements 
-- Multiple reciters
-– Full 114 Surah support
+Start the reader and complete the guided first-run setup:
 
+```bash
+quran-cli
+```
 
+The first run downloads and validates the Uthmanic Hafs v20 Arabic Quran and matching fonts from QuranEnc, the Chichewa translation from QuranEnc, and the English Hadith dataset from HadeethEnc. Existing databases retain their original Arabic edition. You will be shown the content providers and asked to confirm that you have reviewed their applicable terms before any content is downloaded. The datasets are stored in your user data directory and are available offline after setup.
 
-## 🤲 Acknowledgment
+To run setup explicitly later:
+
+```bash
+quran-cli setup
+```
+
+If you have already reviewed and accepted the applicable provider terms, you can confirm non-interactively:
+
+```bash
+quran-cli setup --accept-content-terms
+```
+
+List the Surahs:
+
+```bash
+quran-cli ls
+```
+
+> [!NOTE]
+> Internet access is required for the initial content download. Once setup completes, Quran reading, translation lookup and Hadith reading use the local database. Content datasets are not bundled in the Git repository.
+
+## 🧭 Reader commands
+
+| Task | Command |
+| --- | --- |
+| List Surahs | `quran-cli ls` |
+| Read a verse | `quran-cli read 1:1` |
+| Read a Surah | `quran-cli s 1` |
+| Read with Chichewa translation | `quran-cli read 1:1 --language nya` |
+| List translations | `quran-cli tl` |
+| Search translation text | `quran-cli ts "mercy" --language nya` |
+| Search Arabic text | `quran-cli search "الحمد"` |
+| List Hadith collections | `quran-cli hadith list` |
+| Read Hadith reference 1 | `quran-cli hadith read 1` |
+
+Use a custom database path by placing the global option before the command:
+
+```bash
+python -m quran_cli --database /path/to/quran.db surah list
+```
+
+More detail: [Reader CLI guide](docs/reader-cli.md).
+
+Chichewa translation output includes the translator, QuranEnc source and edition version. Arabic terminal output is shaped and reordered for right-to-left display; non-interactive or non-UTF-8 output omits Arabic by default. Set `QURAN_CLI_ARABIC=off` to suppress Arabic or `QURAN_CLI_ARABIC=on` to force it in a compatible UTF-8 terminal.
+
+## 📦 Data import
+
+Quran and Hadith content files are obtained separately and stored locally. They are intentionally not bundled in Git.
+
+### Arabic Quran text | Tanzil
+
+Download the **Uthmani** edition in **Text (with aya numbers)** format from [Tanzil](https://tanzil.net/download/), then import the unchanged UTF-8 file:
+
+```bash
+python -m quran_cli.import_tanzil path/to/tanzil-uthmani.txt --confirm-uthmani
+```
+
+The importer validates the expected 114 Surahs and 6,236 Ayahs and records source and license information in SQLite. Review the [Tanzil import guide](docs/tanzil-import.md) and [Tanzil text license](https://tanzil.net/docs/text_license) before redistribution.
+
+A generic JSON importer is also available for other verified editions:
+
+```bash
+python -m quran_cli.import_arabic path/to/arabic-quran.json
+```
+
+### Translations
+
+Prepare a UTF-8 JSON file using the documented translation format:
+
+```bash
+python -m quran_cli.import_translation path/to/translation.json
+```
+
+The importer validates verse references, rejects duplicate entries and preserves source and attribution metadata. Partial translations are supported. The repository includes the QuranEnc Chichewa importer workflow; translation content itself is not committed.
+
+### Hadith | HadeethEnc
+
+Obtain the English SQLite dataset from [HadeethEnc](https://hadeethenc.com/en/browse/download/en/sqlite), then import it:
+
+```bash
+python -m quran_cli.import_hadeethenc --source path/to/hadeethenc-en.sqlite
+```
+
+Read imported content with:
+
+```bash
+python -m quran_cli hadith list
+python -m quran_cli hadith read 1
+```
+
+The importer validates source records and category relationships and preserves source content and attribution. Review the applicable HadeethEnc terms before redistributing datasets.
+
+### Documentation
+
+- [Database architecture](docs/database.md)
+- [Tanzil import guide](docs/tanzil-import.md)
+- [Arabic dataset format](docs/arabic-import.md)
+- [Translation dataset format](docs/translation-import.md)
+- [Reader CLI guide](docs/reader-cli.md)
+
+## 🎮 Original audio player
+
+The original player remains available and retains its existing controls:
+
+| Key | Action |
+| --- | --- |
+| ↑ / ↓ | Navigate tracks |
+| ENTER | Play selected track |
+| SPACE | Pause / resume |
+| `n` | Next track |
+| `q` | Quit |
+
+Audio playback uses `mpv`. The 72 audio entries are a partial collection, and audio track IDs must not be treated as Quran Surah numbers.
+
+## 🗺️ Roadmap
+
+- [x] SQLite schema foundation and source metadata
+- [x] Translation JSON import format and validation
+- [x] Quran verse reader, Surah reader and Surah catalogue
+- [x] Arabic verse search using SQLite FTS5
+- [x] Strict Arabic dataset importer and provenance storage
+- [x] Tanzil Uthmani text-file importer and license provenance
+- [x] QuranEnc Chichewa importer and 6,236-reference validation
+- [x] Translation edition listing and translation-text search
+- [x] HadeethEnc English SQLite importer and category validation
+- [x] Hadith collection listing and reading by reference
+- [ ] Import a Tanzil source file and independently verify the resulting database
+- [ ] Hadith search and collection/language filters
+- [x] Guided first-run download and database setup
+- [ ] Audio-to-Surah mapping and reader/player integration
+- [ ] Translation edition selection when multiple translators are installed
+- [ ] Additional translations and Tafsir
+- [ ] Offline dataset packaging, updates and integrity checks
+
+## 🔐 Data integrity and licensing
+
+Religious text must come from verifiable sources. Preserve source text exactly as published and retain the required attribution and license information for each dataset.
+
+- Do not assume that the project code license also covers Quran, translation, Hadith or audio content.
+- Confirm source-specific permissions before redistributing datasets.
+- Keep downloaded content out of Git unless its redistribution terms explicitly permit it.
+- Never fill missing Surahs or Ayahs with guessed content.
+
+## 🤝 Contributing
+
+Contributions are welcome, especially:
+
+- Verified datasets with clear source, edition, license and attribution.
+- Tests and database integrity improvements.
+- Linux, WSL and Termux compatibility improvements.
+- Reader usability and accessibility improvements.
+- Documentation and bug reports.
+
+Please include reproducible steps and relevant test results with bug reports or pull requests.
+
+## 📜 Acknowledgment
 
 > “And whoever does good, it is for his own soul…”  
-> — Qur’an 45:15  
+> **Qur’an 45:15**
 
+<div align="center">
 
-<p align="center">
-<b>Built with intention. Designed for impact. 🕌</b>
-</p>
+  **Read with care. Built for everyday use. 🕌**
 
-<p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:14b8a6,100:0f766e&height=120&section=footer"/>
-</p>
+  <sub>Open source project · Offline-first · Community contributions welcome</sub>
+
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:14b8a6,55:0f766e,100:064e3b&height=110&section=footer" width="100%" alt="" />
+
+</div>

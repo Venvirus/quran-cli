@@ -1,0 +1,13 @@
+
+# Local Quran datasets and databases
+data/
+quran-uthmani.txt
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Locally installed QuranEnc font assets
+quran-cli-assets/

@@ -1,0 +1,362 @@
+import io
+import sqlite3
+
+import pytest
+
+from quran_cli import cli, import_quranenc_chichewa as quranenc
+from quran_cli.database import ValidationError
+
+_FORMAT_ARABIC_TEXT = cli._format_arabic_text
+
+from quran_cli.cli import main
+from quran_cli.database import import_verses, initialize_database, open_database
+
+
+@pytest.fixture(autouse=True)
+def preserve_source_arabic_in_cli_output_tests(monkeypatch):
+    from quran_cli import cli
+
+    monkeypatch.setattr(cli, "_format_arabic_text", lambda text: text)
+
+
+def prepared_db(tmp_path):
+    db = tmp_path / "quran.db"
+    initialize_database(db)
+    with open_database(db) as conn:
+        import_verses(conn, [
+            {"surah_number": 1, "ayah_number": 1, "arabic_text": "بِسْمِ اللَّهِ"},
+            {"surah_number": 1, "ayah_number": 2, "arabic_text": "الْحَمْدُ لِلَّهِ"},
+        ])
+        conn.execute(
+            """INSERT INTO translations
+               (surah_number, ayah_number, language_code, translator, text, source_name)
+               VALUES (1, 1, 'nya', 'Test Translator', 'Mawu akudalitseni', 'Test Source')"""
+        )
+    return db
+
+
+def test_init_and_surah_list(tmp_path, capsys):
+    db = tmp_path / "new.db"
+    assert main(["--database", str(db), "init"]) == 0
+    assert main(["--database", str(db), "surah", "list"]) == 0
+    output = capsys.readouterr().out
+    assert "Database initialized" in output
+    assert "114." in output
+    assert "Al-Faatiha" in output
+    assert "الفاتحة" in output
+
+
+def test_read_verse_and_translation(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "read", "1:1", "--language", "nya"]) == 0
+    output = capsys.readouterr().out
+    assert "1:1" in output
+    assert "بِسْمِ اللَّهِ" in output
+    assert "Mawu akudalitseni" in output
+
+
+def test_read_missing_verse_reports_unavailable(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "read", "2:255"]) == 1
+    assert "not available" in capsys.readouterr().out
+
+
+def test_read_surah(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "surah", "read", "1"]) == 0
+    output = capsys.readouterr().out
+    assert "1:1" in output
+    assert "1:2" in output
+
+
+def test_invalid_reference(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "read", "bad-ref"]) == 2
+    assert "Invalid reference" in capsys.readouterr().err
+
+
+def test_search(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "search", "الحمد"]) == 0
+    assert "1:2" in capsys.readouterr().out
+
+
+def test_invalid_search_limit(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "search", "الله", "--limit", "0"]) == 1
+    assert "Search limit" in capsys.readouterr().err
+
+
+def test_translation_list_shows_imported_edition(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "translation", "list"]) == 0
+    output = capsys.readouterr().out
+    assert "nya" in output
+    assert "Test Translator" in output
+    assert "Test Source" in output
+    assert "1" in output
+
+
+def test_translation_search_returns_matching_verse(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main([
+        "--database", str(db), "translation", "search", "akudalitseni",
+        "--language", "nya",
+    ]) == 0
+    output = capsys.readouterr().out
+    assert "1:1" in output
+    assert "Mawu akudalitseni" in output
+    assert "Test Translator" in output
+
+
+def test_translation_search_no_match_and_invalid_limit(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "translation", "search", "missing"]) == 0
+    assert "No matching" in capsys.readouterr().out
+    assert main([
+        "--database", str(db), "translation", "search", "word", "--limit", "0",
+    ]) == 2
+    assert "Search limit" in capsys.readouterr().err
+
+
+
+
+def prepared_hadith_db(tmp_path):
+    db = prepared_db(tmp_path)
+
+    with open_database(db) as conn:
+        conn.execute(
+            """
+            INSERT INTO hadith_collections
+                (collection_key, name, language_code, source_name)
+            VALUES ('hadeethenc-en', 'HadeethEnc English', 'en', 'HadeethEnc')
+            """
+        )
+        collection_id = conn.execute(
+            "SELECT id FROM hadith_collections WHERE collection_key = ?",
+            ("hadeethenc-en",),
+        ).fetchone()["id"]
+
+        conn.execute(
+            """
+            INSERT INTO hadith_entries
+                (collection_id, hadith_reference, language_code,
+                 text, grading, source_record_id, title,
+                 explanation, arabic_text, source_attribution)
+            VALUES (?, '1751', 'en', ?, ?, 1751, ?, ?, ?, ?)
+            """,
+            (
+                collection_id,
+                "Test Hadith about prayer.",
+                "Authentic",
+                "The importance of prayer",
+                "Prayer is important.",
+                "حديث تجريبي",
+                "HadeethEnc",
+            ),
+        )
+
+    return db
+
+
+def test_hadith_list_shows_imported_collection(tmp_path, capsys):
+    db = prepared_hadith_db(tmp_path)
+
+    assert main(["--database", str(db), "hadith", "list"]) == 0
+
+    output = capsys.readouterr().out
+    assert "HadeethEnc English" in output
+    assert "HadeethEnc" in output
+    assert "en" in output
+
+
+def prepared_hadith_db(tmp_path):
+    db = prepared_db(tmp_path)
+
+    with open_database(db) as conn:
+        conn.execute(
+            """
+            INSERT INTO hadith_collections
+                (collection_key, name, language_code, source_name)
+            VALUES ('hadeethenc-en', 'HadeethEnc English', 'en', 'HadeethEnc')
+            """
+        )
+        collection_id = conn.execute(
+            "SELECT id FROM hadith_collections WHERE collection_key = ?",
+            ("hadeethenc-en",),
+        ).fetchone()["id"]
+
+        conn.execute(
+            """
+            INSERT INTO hadith_entries
+                (collection_id, hadith_reference, language_code,
+                 text, grading, source_record_id, title,
+                 explanation, arabic_text, source_attribution)
+            VALUES (?, '1751', 'en', ?, ?, 1751, ?, ?, ?, ?)
+            """,
+            (
+                collection_id,
+                "Test Hadith about prayer.",
+                "Authentic",
+                "The importance of prayer",
+                "Prayer is important.",
+                "حديث تجريبي",
+                "HadeethEnc",
+            ),
+        )
+
+    return db
+
+
+def test_hadith_list_shows_imported_collection(tmp_path, capsys):
+    db = prepared_hadith_db(tmp_path)
+
+    assert main(["--database", str(db), "hadith", "list"]) == 0
+
+    output = capsys.readouterr().out
+    assert "HadeethEnc English" in output
+    assert "HadeethEnc" in output
+    assert "en" in output
+
+
+def test_hadith_read_displays_record_details(tmp_path, capsys):
+    db = prepared_hadith_db(tmp_path)
+
+    assert main([
+        "--database", str(db), "hadith", "read", "1751"
+    ]) == 0
+
+    output = capsys.readouterr().out
+    assert "The importance of prayer" in output
+    assert "Test Hadith about prayer." in output
+    assert "Authentic" in output
+    assert "Prayer is important." in output
+    assert "حديث تجريبي" in output
+    assert "HadeethEnc" in output
+
+
+
+def test_no_arguments_start_first_run_setup(monkeypatch, capsys):
+    from quran_cli import setup
+
+    def fake_install(database, timeout=45.0, *, accept_terms=False):
+        return {
+            "arabic": 6236,
+            "arabic_edition": "Uthmanic Hafs v2.0",
+            "arabic_source": "QuranEnc.com",
+            "arabic_attribution": "Test Arabic attribution.",
+            "chichewa": 6236,
+            "chichewa_version": "V1.0.0",
+            "hadith": 2328,
+            "database": "/tmp/quran-cli-test/quran.db",
+        }
+
+    monkeypatch.setattr(setup, "install", fake_install)
+
+    assert main([]) == 0
+
+    output = capsys.readouterr().out
+    assert "Starting first-run content setup" in output
+    assert "6,236/6,236" in output
+    assert "version 1.0.0. Source: QuranEnc.com" in output
+    assert "2,328" in output
+    assert "Uthmanic Hafs v2.0" in output
+    assert "QuranEnc.com" in output
+    assert "Test Arabic attribution." in output
+    assert "HadeethEnc" in output
+
+
+def test_setup_handles_sqlite_errors(monkeypatch, capsys):
+    from quran_cli import setup
+
+    def fail_install(database, timeout=45.0, *, accept_terms=False):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(setup, "install", fail_install)
+
+    assert main(["setup"]) == 1
+    assert "database is locked" in capsys.readouterr().err
+
+
+
+def test_translation_header_includes_exact_quranenc_version_line(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    with open_database(db) as conn:
+        conn.execute(
+            """UPDATE translations
+               SET translator = 'Khalid Ibrahim Batyala',
+                   source_name = 'QuranEnc.com'
+               WHERE language_code = 'nya'"""
+        )
+        conn.execute(
+            """INSERT INTO translation_editions
+               (language_code, translator, source_name, translation_key,
+                version, last_update, title)
+               VALUES ('nya', 'Khalid Ibrahim Batyala', 'QuranEnc.com',
+                       'chichewa_betala', 'V1.0.0', '2022-04-04',
+                       'Chichewa Translation')"""
+        )
+
+    assert main([
+        "--database", str(db), "read", "1:1", "--language", "nya",
+    ]) == 0
+    output = capsys.readouterr().out
+    assert (
+        "Chichewa Translation - Khalid Ibrahim Batyala, "
+        "version 1.0.0. Source: QuranEnc.com"
+    ) in output
+
+
+
+def test_arabic_is_omitted_when_explicitly_disabled(monkeypatch):
+    monkeypatch.setenv("QURAN_CLI_ARABIC", "off")
+
+    assert _FORMAT_ARABIC_TEXT("بِسْمِ اللَّهِ") == "[Arabic omitted]"
+
+
+def test_arabic_is_omitted_for_noninteractive_auto_output(monkeypatch):
+    monkeypatch.setenv("QURAN_CLI_ARABIC", "auto")
+    monkeypatch.setattr(cli.sys, "stdout", io.StringIO())
+
+    assert _FORMAT_ARABIC_TEXT("بِسْمِ اللَّهِ") == "[Arabic omitted]"
+
+
+def test_arabic_is_shaped_when_forced(monkeypatch):
+    monkeypatch.setenv("QURAN_CLI_ARABIC", "on")
+    source = "بِسْمِ اللَّهِ"
+
+    displayed = _FORMAT_ARABIC_TEXT(source)
+
+    assert displayed != source
+    assert any("\uFE70" <= char <= "\uFEFF" for char in displayed)
+
+
+def test_quranenc_metadata_returns_provider_version(monkeypatch):
+    monkeypatch.setattr(
+        quranenc,
+        "_request_json",
+        lambda url, timeout: {
+            "translations": [{
+                "key": "chichewa_betala",
+                "version": "V1.0.0",
+                "last_update": 1649030400,
+                "title": "Chichewa Translation",
+            }]
+        },
+    )
+
+    metadata = quranenc.fetch_metadata()
+
+    assert metadata["version"] == "V1.0.0"
+    assert metadata["last_update"] == 1649030400
+
+
+def test_quranenc_metadata_rejects_missing_provider_version(monkeypatch):
+    monkeypatch.setattr(
+        quranenc,
+        "_request_json",
+        lambda url, timeout: {"translations": []},
+    )
+
+    with pytest.raises(ValidationError, match="version metadata"):
+        quranenc.fetch_metadata()
