@@ -952,7 +952,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        if args.command not in {"init", "setup"}:
+        if args.command not in {"init", "setup", "audio"}:
             initialize_database(args.database)
         return args.handler(args)
     except (DatabaseError, ValidationError, OSError, sqlite3.Error) as exc:
