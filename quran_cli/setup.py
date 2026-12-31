@@ -85,7 +85,9 @@ def _count(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> int:
     return int(conn.execute(sql, params).fetchone()[0])
 
 
-def install(\n    database: str | Path, timeout: float = 45.0, *, accept_terms: bool = False\n) -> dict[str, int | str]:
+def install(
+    database: str | Path, timeout: float = 45.0, *, accept_terms: bool = False
+) -> dict[str, int | str]:
     """Fetch, validate, and atomically install missing datasets into one DB."""
     database = Path(database).expanduser()
     initialize_database(database)
