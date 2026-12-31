@@ -153,10 +153,10 @@ def test_mpv_request_uses_newline_framing_and_returns_data(tmp_path, monkeypatch
 
         def sendall(self, payload):
             self.sent = payload
-            assert payload.endswith(b"\\n")
+            assert payload.endswith(b"\n")
 
         def makefile(self, mode, encoding=None):
-            return io.StringIO('{"request_id":1,"error":"success","data":42}\\n')
+            return io.StringIO('{"request_id":1,"error":"success","data":42}\n')
 
         def close(self):
             pass
