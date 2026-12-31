@@ -8,8 +8,6 @@ version = "0.1.0"
 description = "An offline Quran and Hadith command-line reader"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
-authors = [{ name = "Venvirus" }]
 dependencies = []
 
 [project.scripts]
