@@ -89,7 +89,9 @@ def _format_latin_transliteration(text: str) -> str:
     # Keep a hyphen only where it separates a conventional article from a word.
     words = []
     for word in text.split():
-        if word.casefold().startswith("l-"):
+        if word.casefold() == "l-lahi":
+            word = "llaahi"
+        elif word.casefold().startswith("l-"):
             word = word[2:]
         word = word.replace("-", "")
         if word:
