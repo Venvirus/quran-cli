@@ -237,6 +237,38 @@ The importer validates source records and category relationships and preserves s
 - [Translation dataset format](docs/translation-import.md)
 - [Reader CLI guide](docs/reader-cli.md)
 
+## 🎧 Audio commands
+
+The original 72-entry Chichewa catalogue in `quran.json` remains the default audio provider. The catalogue IDs and titles are preserved; the IDs are not assumed to equal Surah numbers. The CLI also supports EveryAyah recitation audio as a separate provider.
+
+List available audio:
+```bash
+quran-cli audio reciters
+quran-cli audio reciters --provider chichewa
+quran-cli audio reciters --provider everyayah
+```
+
+Play a complete Chichewa Surah (only Surahs present in the existing 72-entry catalogue are available):
+```bash
+quran-cli audio play 1
+quran-cli audio play 100
+```
+
+Play Quran recitation from EveryAyah, either a complete Surah or one Ayah:
+```bash
+quran-cli audio play 1 --provider everyayah --reciter alafasy
+quran-cli audio play 2:255 --provider everyayah --reciter husary
+```
+
+Playback controls:
+```bash
+quran-cli audio pause
+quran-cli audio resume
+quran-cli audio stop
+```
+
+Audio playback requires `mpv`. The CLI runs it in the background and communicates through a local Unix socket. EveryAyah streams the selected files and builds a temporary playlist for complete-Surah playback. Chichewa audio remains separate and unchanged. Set `QURAN_CLI_AUDIO_CATALOG` if your `quran.json` catalogue is stored outside the project or standard install locations.
+
 ## 🎮 Original audio player
 
 The original player remains available and retains its existing controls:
