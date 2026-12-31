@@ -34,12 +34,6 @@ List all 114 Surahs:
 quran-cli ls
 ```
 
-Read one verse:
-
-```bash
-quran-cli read 1:1
-```
-
 Read one verse. Both Quran Foundation transliteration and Chichewa translation are displayed by default:
 
 ```bash
