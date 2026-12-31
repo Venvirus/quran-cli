@@ -90,7 +90,7 @@ def _print_verse(conn, row, language: str | None = None) -> None:
 def command_setup(args) -> int:
     from .setup import install
 
-    result = install(args.database, timeout=args.timeout)
+    result = install(args.database, timeout=args.timeout, accept_terms=args.accept_content_terms)
     print("\nQuran CLI content setup completed.")
     print(f"Arabic Quran verses: {result['arabic']:,}/6,236 (Tanzil Uthmani)")
     print(f"Chichewa translation: {result['chichewa']:,}/6,236 (QuranEnc)")
@@ -479,6 +479,10 @@ def build_parser() -> argparse.ArgumentParser:
     setup_parser.add_argument(
         "--timeout", type=float, default=45.0,
         help="HTTP timeout in seconds per request (default: 45)",
+    )
+    setup_parser.add_argument(
+        "--accept-content-terms", action="store_true",
+        help="confirm acceptance of provider terms without an interactive prompt",
     )
     setup_parser.set_defaults(handler=command_setup)
 
