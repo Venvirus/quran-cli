@@ -395,7 +395,9 @@ def command_surah_read(args) -> int:
 
 
 def command_search(args) -> int:
-    query = args.query.strip().casefold()
+    from .quran_foundation import QuranFoundationError, search_transliteration
+
+    query = args.query.strip()
     if not query:
         print("Search query cannot be empty.", file=sys.stderr)
         return 2
@@ -403,56 +405,18 @@ def command_search(args) -> int:
         print("Search limit must be between 1 and 500.", file=sys.stderr)
         return 1
     with open_database(args.database) as conn:
-        word_rows = conn.execute(
-            """
-            SELECT verse_key, text
-            FROM qf_transliteration_words
-            WHERE verse_key IS NOT NULL AND char_type_name='word'
-            ORDER BY
-                CAST(substr(verse_key, 1, instr(verse_key, ':') - 1) AS INTEGER),
-                CAST(substr(verse_key, instr(verse_key, ':') + 1) AS INTEGER),
-                position, id
-            """
-        ).fetchall()
-
-    query_words = _search_normalize_transliteration(query).split()
-    if not query_words:
-        print("Search query must contain Latin letters or digits.", file=sys.stderr)
-        return 2
-
-    grouped: dict[str, list[str]] = {}
-    for item in word_rows:
-        grouped.setdefault(item["verse_key"], []).append(item["text"])
-
-    rows = []
-    for verse_key, source_words in grouped.items():
-        plain_words = [_search_normalize_transliteration(word) for word in source_words]
-        plain_words = [word for word in plain_words if word]
-        matched = any(
-            all(
-                index + offset < len(plain_words)
-                and (
-                    plain_words[index + offset].startswith(query_word)
-                    or (
-                        query_word == "allah"
-                        and plain_words[index + offset].startswith("llah")
-                    )
-                )
-                for offset, query_word in enumerate(query_words)
-            )
-            for index in range(len(plain_words))
-        )
-        if matched:
-            rows.append((verse_key, " ".join(source_words)))
-            if len(rows) >= args.limit:
-                break
+        try:
+            rows = search_transliteration(conn, query, args.limit)
+        except QuranFoundationError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
 
     if not rows:
         print("No matching cached transliteration found.")
         return 0
-    for verse_key, verse_text in rows:
-        print(f"{verse_key}  {_format_latin_transliteration(verse_text, verse_key)}")
-    print("\nQuran data provided by Quran Foundation.")
+    for row in rows:
+        print(f"{row['verse_key']}  {row['text']}")
+    print("\\nQuran data provided by Quran Foundation.")
     return 0
 
 
