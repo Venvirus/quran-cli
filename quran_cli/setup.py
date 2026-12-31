@@ -1,0 +1,235 @@
+"""One-command first-run installation of locally stored Quran and Hadith data."""
+from __future__ import annotations
+
+import io
+import os
+import sqlite3
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from .database import DatabaseError, ValidationError, connect, initialize_database
+from .import_tanzil import load_tanzil_txt
+from .import_arabic import import_arabic_dataset
+from .import_quranenc_chichewa import (
+    LANGUAGE_CODE, SOURCE_NAME, TRANSLATOR,
+    fetch_complete_dataset, import_quranenc_translation,
+)
+from .import_hadeethenc import SOURCE_URL as HADEETH_DOWNLOAD_URL, import_hadeethenc, open_source_database
+
+TANZIL_DOWNLOAD_URL = (
+    "https://tanzil.net/pub/download/index.php"
+)
+TANZIL_FORM = {
+    "quranType": "uthmani",
+    "outType": "txt-2",
+    "agree": "true",
+    "marks": "true",
+    "sajdah": "true",
+    "tatweel": "true",
+}
+
+
+def _download(url: str, *, data: bytes | None = None, timeout: float = 45.0) -> bytes:
+    request = urllib.request.Request(
+        url,
+        data=data,
+        headers={
+            "User-Agent": "quran-cli/0.1 (+https://github.com/Venvirus/quran-cli)",
+            "Accept": "*/*",
+            "Content-Type": "application/x-www-form-urlencoded" if data else "application/octet-stream",
+        },
+        method="POST" if data else "GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            if response.status != 200:
+                raise DatabaseError(f"Source returned HTTP {response.status}: {url}")
+            payload = response.read()
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise DatabaseError(f"Download failed from {url}: {exc}") from exc
+    if not payload:
+        raise DatabaseError(f"Source returned an empty download: {url}")
+    return payload
+
+
+def _extract_sqlite(payload: bytes, destination: Path) -> Path:
+    """Accept the provider's SQLite file directly or inside a ZIP archive."""
+    if payload.startswith(b"SQLite format 3\x00"):
+        destination.write_bytes(payload)
+        return destination
+    if zipfile.is_zipfile(io.BytesIO(payload)):
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            candidates = [
+                item for item in archive.infolist()
+                if not item.is_dir() and Path(item.filename).suffix.lower() in {".sqlite", ".sqlite3", ".db"}
+            ]
+            if len(candidates) != 1:
+                raise ValidationError(
+                    "HadeethEnc download archive must contain exactly one SQLite database; "
+                    f"found {len(candidates)}."
+                )
+            destination.write_bytes(archive.read(candidates[0]))
+            return destination
+    raise ValidationError(
+        "HadeethEnc did not return a SQLite database or ZIP archive. "
+        "The provider download endpoint may have changed; no Hadith data was imported."
+    )
+
+
+def _count(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> int:
+    return int(conn.execute(sql, params).fetchone()[0])
+
+
+def install(database: str | Path, timeout: float = 45.0) -> dict[str, int | str]:
+    """Fetch, validate, and atomically install missing datasets into one DB."""
+    database = Path(database).expanduser()
+    initialize_database(database)
+
+    with tempfile.TemporaryDirectory(prefix="quran-cli-setup-") as temp_dir:
+        temp = Path(temp_dir)
+        with connect(database) as conn:
+            arabic_count = _count(conn, "SELECT COUNT(*) FROM verses")
+            translation_count = _count(
+                conn,
+                "SELECT COUNT(*) FROM translations WHERE language_code=? AND translator=? AND source_name=?",
+                (LANGUAGE_CODE, TRANSLATOR, SOURCE_NAME),
+            )
+            hadith_count = _count(
+                conn,
+                "SELECT COUNT(*) FROM hadith_entries he JOIN hadith_collections hc ON hc.id=he.collection_id WHERE hc.collection_key='hadeethenc-en'",
+            )
+
+            arabic_payload = None
+            if arabic_count == 0:
+                print("Downloading verified Uthmani Quran text from Tanzil...")
+                text = _download(
+                    TANZIL_DOWNLOAD_URL,
+                    data=urllib.parse.urlencode(TANZIL_FORM).encode("ascii"),
+                    timeout=timeout,
+                )
+                arabic_file = temp / "tanzil-uthmani.txt"
+                arabic_file.write_bytes(text)
+                arabic_payload = load_tanzil_txt(arabic_file)
+                if len(arabic_payload["verses"]) != 6236:
+                    raise ValidationError(
+                        f"Tanzil returned {len(arabic_payload['verses'])} verses; expected 6,236."
+                    )
+            elif arabic_count != 6236:
+                raise ValidationError(
+                    f"Database contains {arabic_count} Arabic verses, not 6,236. "
+                    "Setup will not overwrite or mix Quran editions."
+                )
+
+            translation_data = None
+            if translation_count == 0:
+                if arabic_count == 0:
+                    print("Downloading the complete QuranEnc Chichewa translation...")
+                    translation_data = fetch_complete_dataset(timeout=timeout)
+                else:
+                    print("Downloading the complete QuranEnc Chichewa translation...")
+                    translation_data = fetch_complete_dataset(timeout=timeout)
+            elif translation_count != 6236:
+                raise ValidationError(
+                    f"Database contains {translation_count} Chichewa translation records; "
+                    "expected 6,236. No existing content was changed."
+                )
+
+            hadith_source_path = None
+            if hadith_count == 0:
+                print("Downloading the HadeethEnc English SQLite dataset...")
+                archive_bytes = _download(HADEETH_DOWNLOAD_URL, timeout=timeout)
+                hadith_source_path = _extract_sqlite(
+                    archive_bytes, temp / "hadeethenc-en.sqlite"
+                )
+            elif hadith_count < 1:
+                raise ValidationError("HadeethEnc dataset is empty.")
+
+            # All network downloads and source-format checks finish before writes.
+            conn.execute("SAVEPOINT first_run_setup")
+            try:
+                if arabic_payload is not None:
+                    count = import_arabic_dataset(conn, arabic_payload)
+                    if count != 6236:
+                        raise ValidationError(f"Arabic import count mismatch: {count}.")
+                if translation_data is not None:
+                    metadata, verses = translation_data
+                    count = import_quranenc_translation(conn, metadata, verses)
+                    if count != 6236:
+                        raise ValidationError(f"Chichewa import count mismatch: {count}.")
+                if hadith_source_path is not None:
+                    source = open_source_database(hadith_source_path)
+                    try:
+                        imported = import_hadeethenc(conn, source)
+                    finally:
+                        source.close()
+                else:
+                    imported = (hadith_count, 0, 0)
+
+                integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+                foreign_key_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
+                final_arabic = _count(conn, "SELECT COUNT(*) FROM verses")
+                final_translation = _count(
+                    conn,
+                    "SELECT COUNT(*) FROM translations WHERE language_code=? AND translator=? AND source_name=?",
+                    (LANGUAGE_CODE, TRANSLATOR, SOURCE_NAME),
+                )
+                final_hadith = _count(
+                    conn,
+                    "SELECT COUNT(*) FROM hadith_entries he JOIN hadith_collections hc ON hc.id=he.collection_id WHERE hc.collection_key='hadeethenc-en'",
+                )
+                if (
+                    integrity != "ok" or foreign_key_errors
+                    or final_arabic != 6236 or final_translation != 6236
+                    or final_hadith < 1
+                ):
+                    raise DatabaseError(
+                        "Post-install validation failed: "
+                        f"integrity={integrity}, FK errors={len(foreign_key_errors)}, "
+                        f"Arabic={final_arabic}, Chichewa={final_translation}, "
+                        f"Hadith={final_hadith}."
+                    )
+                conn.execute("RELEASE SAVEPOINT first_run_setup")
+                conn.commit()
+            except Exception:
+                conn.execute("ROLLBACK TO SAVEPOINT first_run_setup")
+                conn.execute("RELEASE SAVEPOINT first_run_setup")
+                conn.rollback()
+                raise
+
+    return {
+        "arabic": 6236,
+        "chichewa": 6236,
+        "hadith": final_hadith,
+        "database": str(database.resolve()),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(
+        description="Download and install the offline Quran and Hadith datasets."
+    )
+    parser.add_argument("--database", default="data/quran.db")
+    parser.add_argument("--timeout", type=float, default=45.0)
+    args = parser.parse_args(argv)
+    if args.timeout <= 0:
+        parser.error("--timeout must be greater than zero")
+    try:
+        result = install(args.database, args.timeout)
+    except (DatabaseError, ValidationError, OSError, sqlite3.Error) as exc:
+        print(f"First-run setup failed: {exc}", file=sys.stderr)
+        return 1
+
+    print("\nQuran CLI content setup completed.")
+    print(f"Arabic Quran verses: {result['arabic']:,}/6,236 (Tanzil Uthmani)")
+    print(f"Chichewa translation: {result['chichewa']:,}/6,236 (QuranEnc)")
+    print(f"HadeethEnc English Hadith records: {result['hadith']:,}")
+    print(f"Local database: {result['database']}")
+    print("Your content is now stored locally for offline reading.")
+    return 0
