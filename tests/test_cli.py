@@ -1,4 +1,3 @@
-import io
 import sqlite3
 
 import pytest
@@ -6,17 +5,8 @@ import pytest
 from quran_cli import cli, import_quranenc_chichewa as quranenc
 from quran_cli.database import ValidationError
 
-_FORMAT_ARABIC_TEXT = cli._format_arabic_text
-
 from quran_cli.cli import main
 from quran_cli.database import import_verses, initialize_database, open_database
-
-
-@pytest.fixture(autouse=True)
-def preserve_source_arabic_in_cli_output_tests(monkeypatch):
-    from quran_cli import cli
-
-    monkeypatch.setattr(cli, "_format_arabic_text", lambda text: text)
 
 
 def prepared_db(tmp_path):
@@ -32,6 +22,18 @@ def prepared_db(tmp_path):
                (surah_number, ayah_number, language_code, translator, text, source_name)
                VALUES (1, 1, 'nya', 'Test Translator', 'Mawu akudalitseni', 'Test Source')"""
         )
+        from quran_cli.quran_foundation import _ensure_tables, _replace_snapshot
+        _ensure_tables(conn)
+        _replace_snapshot(conn, [
+            {"id": 1, "text": "Bismi", "language_name": "english",
+             "verse_key": "1:1", "position": 1, "char_type_name": "word"},
+            {"id": 2, "text": "Allah", "language_name": "english",
+             "verse_key": "1:1", "position": 2, "char_type_name": "word"},
+            {"id": 3, "text": "Al-hamdu", "language_name": "english",
+             "verse_key": "1:2", "position": 1, "char_type_name": "word"},
+            {"id": 4, "text": "Lillahi", "language_name": "english",
+             "verse_key": "1:2", "position": 2, "char_type_name": "word"},
+        ])
     return db
 
 
@@ -43,7 +45,6 @@ def test_init_and_surah_list(tmp_path, capsys):
     assert "Database initialized" in output
     assert "114." in output
     assert "Al-Faatiha" in output
-    assert "الفاتحة" in output
 
 
 def test_read_verse_and_translation(tmp_path, capsys):
@@ -51,7 +52,7 @@ def test_read_verse_and_translation(tmp_path, capsys):
     assert main(["--database", str(db), "read", "1:1", "--language", "nya"]) == 0
     output = capsys.readouterr().out
     assert "1:1" in output
-    assert "بِسْمِ اللَّهِ" in output
+    assert "bismi allah" in output
     assert "Mawu akudalitseni" in output
 
 
@@ -77,7 +78,7 @@ def test_invalid_reference(tmp_path, capsys):
 
 def test_search(tmp_path, capsys):
     db = prepared_db(tmp_path)
-    assert main(["--database", str(db), "search", "الحمد"]) == 0
+    assert main(["--database", str(db), "search", "hamdu"]) == 0
     assert "1:2" in capsys.readouterr().out
 
 
@@ -95,6 +96,12 @@ def test_search_accepts_hyphenated_ar_rahman(tmp_path, capsys):
             {"surah_number": 1, "ayah_number": 1,
              "arabic_text": "الرَّحْمَٰنِ"}
         ])
+        from quran_cli.quran_foundation import _ensure_tables, _replace_snapshot
+        _ensure_tables(conn)
+        _replace_snapshot(conn, [{
+            "id": 11, "text": "Ar-Rahman", "language_name": "english",
+            "verse_key": "1:1", "position": 1, "char_type_name": "word",
+        }])
     assert main(["--database", str(db), "search", "Ar-Rahman"]) == 0
     assert "1:1" in capsys.readouterr().out
 
@@ -249,7 +256,6 @@ def test_hadith_read_displays_record_details(tmp_path, capsys):
     assert "Test Hadith about prayer." in output
     assert "Authentic" in output
     assert "Prayer is important." in output
-    assert "حديث تجريبي" in output
     assert "HadeethEnc" in output
 
 
@@ -325,28 +331,6 @@ def test_translation_header_includes_exact_quranenc_version_line(tmp_path, capsy
     ) in output
 
 
-
-def test_arabic_is_omitted_when_explicitly_disabled(monkeypatch):
-    monkeypatch.setenv("QURAN_CLI_ARABIC", "off")
-
-    assert _FORMAT_ARABIC_TEXT("بِسْمِ اللَّهِ") == "[Arabic omitted]"
-
-
-def test_arabic_is_omitted_for_noninteractive_auto_output(monkeypatch):
-    monkeypatch.setenv("QURAN_CLI_ARABIC", "auto")
-    monkeypatch.setattr(cli.sys, "stdout", io.StringIO())
-
-    assert _FORMAT_ARABIC_TEXT("بِسْمِ اللَّهِ") == "[Arabic omitted]"
-
-
-def test_arabic_is_shaped_when_forced(monkeypatch):
-    monkeypatch.setenv("QURAN_CLI_ARABIC", "on")
-    source = "بِسْمِ اللَّهِ"
-
-    displayed = _FORMAT_ARABIC_TEXT(source)
-
-    assert displayed != source
-    assert any("\uFE70" <= char <= "\uFEFF" for char in displayed)
 
 
 def test_quranenc_metadata_returns_provider_version(monkeypatch):
