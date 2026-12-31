@@ -79,13 +79,13 @@ def _format_latin_transliteration(text: str) -> str:
         "ā": "aa", "ī": "ee", "ū": "oo",
         "ḥ": "h", "ṣ": "s", "ḍ": "d", "ṭ": "t", "ẓ": "z",
         "ġ": "gh", "ḫ": "kh", "š": "sh", "ṯ": "th", "ḏ": "dh",
-        "ʿ": "'", "ʾ": "", "ʼ": "", "’": "'",
+        "ʿ": "§", "ʾ": "", "ʼ": "", "’": "'",
     }
     for source_char, target in replacements.items():
         text = text.replace(source_char, target)
 
     # Hamza marks in provider spelling are not needed in this reader style.
-    text = text.replace("'", "")
+    text = text.replace("'", "").replace("§", "'")
     # Keep a hyphen only where it separates a conventional article from a word.
     words = []
     for word in text.split():
