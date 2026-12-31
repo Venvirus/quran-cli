@@ -59,6 +59,8 @@ def _plain_latin_transliteration(text: str) -> str:
     """
     text = text.replace("ʿ", "").replace("ʾ", "").replace("ʼ", "")
     text = text.replace("’", "").replace("'", "")
+    # Provider hyphens join transliteration segments within a single word.
+    text = text.replace("-", "")
     text = unicodedata.normalize("NFKD", text)
     text = text.encode("ascii", "ignore").decode("ascii").lower()
     return re.sub(r"[^a-z0-9]+", " ", text).strip()
