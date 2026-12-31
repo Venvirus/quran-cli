@@ -51,13 +51,17 @@ def test_init_and_surah_list(tmp_path, capsys):
     assert "Al-Faatiha" in output
 
 
-def test_read_verse_and_translation(tmp_path, capsys):
+def test_read_verse_shows_transliteration_and_chichewa_by_default(tmp_path, capsys):
     db = prepared_db(tmp_path)
-    assert main(["--database", str(db), "read", "1:1", "--language", "nya"]) == 0
+    assert main(["--database", str(db), "read", "1:1"]) == 0
     output = capsys.readouterr().out
     assert "1:1" in output
+    assert "Transliteration:" in output
     assert "Bismillaahir Rahmaanir Raheem" in output
+    assert "Chichewa:" in output
     assert "Mawu akudalitseni" in output
+    assert "Quran data provided by Quran Foundation." in output
+    assert output.count("Quran data provided by Quran Foundation.") == 1
 
 
 def test_fatiha_uses_connected_reading_style():
@@ -83,12 +87,15 @@ def test_read_missing_verse_reports_unavailable(tmp_path, capsys):
     assert "No cached transliteration" in capsys.readouterr().err
 
 
-def test_read_surah(tmp_path, capsys):
+def test_read_surah_defaults_to_chichewa_and_transliteration(tmp_path, capsys):
     db = prepared_db(tmp_path)
     assert main(["--database", str(db), "surah", "read", "1"]) == 0
     output = capsys.readouterr().out
     assert "1:1" in output
     assert "1:2" in output
+    assert "Transliteration:" in output
+    assert "Chichewa:" in output
+    assert "Mawu akudalitseni" in output
 
 
 def test_invalid_reference(tmp_path, capsys):
