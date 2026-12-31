@@ -1,8 +1,8 @@
 <div align="center">
 
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:064e3b,45:0f766e,100:14b8a6&height=190&section=header&text=Quran%20CLI&fontSize=52&fontColor=ffffff&fontAlignY=38&desc=Read.%20Reflect.%20Stay%20Offline.&descAlignY=60&descSize=18" width="100%" alt="Quran CLI banner" />
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:064e3b,45:0f766e,100:14b8a6&height=190&section=header&text=Quran%20CLI&fontSize=52&fontColor=ffffff&fontAlignY=38&desc=Read.%20Learn.%20Stay%20Connected.&descAlignY=60&descSize=18" width="100%" alt="Quran CLI banner" />
 
-  <p><strong>A local-first Quran, translation and Hadith toolkit for the terminal.</strong></p>
+  <p><strong>Quran reading, translations, Hadith and audio, brought together in your terminal.</strong></p>
 
   <p>
     <img src="https://img.shields.io/badge/Python-3.x-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3" />
@@ -85,10 +85,10 @@ The repository contains two complementary components:
 
 ### Built around local data
 
-- **SQLite storage** — no hosted database service is required.
-- **Source provenance** — imported datasets retain source and attribution metadata.
-- **Separate content models** — Quran text, translations, Hadith and audio are stored independently.
-- **No fabricated text** — the reader displays imported content and reports missing content as unavailable.
+- **SQLite storage:** no hosted database service is required.
+- **Source provenance:** imported datasets retain source and attribution metadata.
+- **Separate content models:** Quran text, translations, Hadith and audio are stored independently.
+- **No fabricated text:** the reader displays imported content and reports missing content as unavailable.
 
 The original audio player remains separate from the new Quran text database. Automatic audio-to-Surah integration is still planned. Tafsir support is also planned; no Tafsir dataset or reader is currently included.
 
@@ -154,7 +154,7 @@ More detail: [Reader CLI guide](docs/reader-cli.md).
 
 Quran and Hadith content files are obtained separately and stored locally. They are intentionally not bundled in Git.
 
-### Arabic Quran text — Tanzil
+### Arabic Quran text | Tanzil
 
 Download the **Uthmani** edition in **Text (with aya numbers)** format from [Tanzil](https://tanzil.net/download/), then import the unchanged UTF-8 file:
 
@@ -180,7 +180,7 @@ python -m quran_cli.import_translation path/to/translation.json
 
 The importer validates verse references, rejects duplicate entries and preserves source and attribution metadata. Partial translations are supported. The repository includes the QuranEnc Chichewa importer workflow; translation content itself is not committed.
 
-### Hadith — HadeethEnc
+### Hadith | HadeethEnc
 
 Obtain the English SQLite dataset from [HadeethEnc](https://hadeethenc.com/en/browse/download/en/sqlite), then import it:
 
@@ -263,11 +263,11 @@ Please include reproducible steps and relevant test results with bug reports or 
 ## 📜 Acknowledgment
 
 > “And whoever does good, it is for his own soul…”  
-> — Qur’an 45:15
+> **Qur’an 45:15**
 
 <div align="center">
 
-  **Built with intention. Designed for impact. 🕌**
+  **Read with care. Built for everyday use. 🕌**
 
   <sub>Open source project · Offline-first · Community contributions welcome</sub>
 
