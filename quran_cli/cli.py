@@ -137,10 +137,9 @@ def _format_transliteration_text(text: str) -> str:
 def _print_reading_legend(language: str) -> None:
     """Explain the two reading colors once per command, not per verse."""
     translation = "Chichewa" if language == "nya" else f"Translation ({language})"
-    print(
-        f"{_paint('WHITE', '\033[97m', bold=True)}  Transliteration"
-        f"    {_paint('BLUE', '\033[38;5;117m', bold=True)}  {translation}"
-    )
+    white = _paint("WHITE", "\033[97m", bold=True)
+    blue = _paint("BLUE", "\033[38;5;117m", bold=True)
+    print(f"{white}  Transliteration    {blue}  {translation}")
     print()
 
 
