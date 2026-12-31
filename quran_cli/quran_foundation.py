@@ -312,6 +312,7 @@ def _replace_snapshot(conn: sqlite3.Connection, records: list[dict[str, Any]]) -
             (id, verse_key, position, char_type_name, text, language_name, payload)
         VALUES (?, ?, ?, ?, ?, ?, ?)
     """, rows)
+    _refresh_ayah_search_index(conn)
 
 
 def _apply_mutation(conn: sqlite3.Connection, mutation: dict[str, Any]) -> None:
