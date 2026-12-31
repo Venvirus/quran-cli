@@ -37,10 +37,12 @@ def default_database_path() -> str:
 def _supports_color() -> bool:
     """Respect NO_COLOR and allow users to explicitly control ANSI styling."""
     setting = os.environ.get("QURAN_CLI_COLOR", "auto").lower()
-    if setting in {"0", "never", "false", "off"} or os.environ.get("NO_COLOR"):
+    if setting in {"0", "never", "false", "off"}:
         return False
     if setting in {"1", "always", "true", "on"}:
         return True
+    if os.environ.get("NO_COLOR"):
+        return False
     return sys.stdout.isatty()
 
 
