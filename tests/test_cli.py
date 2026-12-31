@@ -56,22 +56,24 @@ def test_read_verse_shows_transliteration_and_chichewa_by_default(tmp_path, caps
     assert main(["--database", str(db), "read", "1:1"]) == 0
     output = capsys.readouterr().out
     assert "1:1" in output
-    assert "Transliteration:" in output
+    assert "Transliteration:" not in output
+    assert "WHITE  Transliteration" in output
     assert "Bismillaahir Rahmaanir Raheem" in output
-    assert "Chichewa:" in output
+    assert "Chichewa:" not in output
+    assert "BLUE  Chichewa" in output
     assert "Mawu akudalitseni" in output
     assert "Quran data provided by Quran Foundation." in output
     assert output.count("Quran data provided by Quran Foundation.") == 1
 
 
-def test_read_colors_transliteration_green_and_chichewa_blue(tmp_path, capsys, monkeypatch):
+def test_read_colors_transliteration_white_and_chichewa_blue(tmp_path, capsys, monkeypatch):
     db = prepared_db(tmp_path)
     monkeypatch.setenv("QURAN_CLI_COLOR", "always")
     assert main(["--database", str(db), "read", "1:1"]) == 0
     output = capsys.readouterr().out
-    green = "\033[38;5;78m"
+    white = "\033[97m"
     blue = "\033[38;5;117m"
-    assert green + "Bismillaahir Rahmaanir Raheem" in output
+    assert white + "Bismillaahir Rahmaanir Raheem" in output
     assert blue + "Mawu akudalitseni" in output
 
 
@@ -104,8 +106,10 @@ def test_read_surah_defaults_to_chichewa_and_transliteration(tmp_path, capsys):
     output = capsys.readouterr().out
     assert "1:1" in output
     assert "1:2" in output
-    assert "Transliteration:" in output
-    assert "Chichewa:" in output
+    assert "Transliteration:" not in output
+    assert "Chichewa:" not in output
+    assert output.count("WHITE  Transliteration") == 1
+    assert output.count("BLUE  Chichewa") == 1
     assert "Mawu akudalitseni" in output
 
 
