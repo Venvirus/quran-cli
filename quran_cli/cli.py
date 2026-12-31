@@ -183,7 +183,8 @@ def _print_verse(conn, surah: int, ayah: int, text: str, language: str = "nya") 
     print(_paint(f"  {surah}:{ayah}", "\033[38;5;117m", bold=True))
     print(_paint("Transliteration:", "\033[38;5;78m", bold=True))
     print(_format_latin_transliteration(text, f"{surah}:{ayah}"))
-    print(_paint("Chichewa:", "\033[38;5;117m", bold=True))
+    translation_label = "Chichewa:" if language == "nya" else f"Translation ({language}):"
+    print(_paint(translation_label, "\033[38;5;117m", bold=True))
     translations = _translation(conn, surah, ayah, language)
     if not translations:
         label = "Chichewa" if language == "nya" else language
