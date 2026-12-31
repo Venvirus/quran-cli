@@ -69,8 +69,8 @@ def test_read_colors_transliteration_green_and_chichewa_blue(tmp_path, capsys, m
     monkeypatch.setenv("QURAN_CLI_COLOR", "always")
     assert main(["--database", str(db), "read", "1:1"]) == 0
     output = capsys.readouterr().out
-    green = "\\033[38;5;78m"
-    blue = "\\033[38;5;117m"
+    green = "\033[38;5;78m"
+    blue = "\033[38;5;117m"
     assert green + "Bismillaahir Rahmaanir Raheem" in output
     assert blue + "Mawu akudalitseni" in output
 
