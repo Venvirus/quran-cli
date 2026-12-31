@@ -78,7 +78,7 @@ def test_invalid_reference(tmp_path, capsys):
 
 def test_search(tmp_path, capsys):
     db = prepared_db(tmp_path)
-    assert main(["--database", str(db), "search", "hamdu"]) == 0
+    assert main(["--database", str(db), "search", "Al-hamdu"]) == 0
     assert "1:2" in capsys.readouterr().out
 
 
