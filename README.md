@@ -125,7 +125,7 @@ Start the reader and complete the guided first-run setup:
 quran-cli
 ```
 
-The first run downloads and validates the Uthmani Arabic Quran from Tanzil, the Chichewa translation from QuranEnc, and the English Hadith dataset from HadeethEnc. You will be shown the content providers and asked to confirm that you have reviewed their applicable terms before any content is downloaded. The datasets are stored in your user data directory and are available offline after setup.
+The first run downloads and validates the Uthmanic Hafs v20 Arabic Quran and matching fonts from QuranEnc, the Chichewa translation from QuranEnc, and the English Hadith dataset from HadeethEnc. Existing databases retain their original Arabic edition. You will be shown the content providers and asked to confirm that you have reviewed their applicable terms before any content is downloaded. The datasets are stored in your user data directory and are available offline after setup.
 
 To run setup explicitly later:
 

@@ -242,6 +242,9 @@ def test_no_arguments_start_first_run_setup(monkeypatch, capsys):
     def fake_install(database, timeout=45.0, *, accept_terms=False):
         return {
             "arabic": 6236,
+            "arabic_edition": "Uthmanic Hafs v2.0",
+            "arabic_source": "QuranEnc.com",
+            "arabic_attribution": "Test Arabic attribution.",
             "chichewa": 6236,
             "chichewa_version": "V1.0.0",
             "hadith": 2328,
@@ -257,9 +260,9 @@ def test_no_arguments_start_first_run_setup(monkeypatch, capsys):
     assert "6,236/6,236" in output
     assert "version 1.0.0. Source: QuranEnc.com" in output
     assert "2,328" in output
-    assert "Tanzil Project" in output
-    assert "Copyright (C) 2007-2021 Tanzil Project" in output
-    assert "QuranEnc" in output
+    assert "Uthmanic Hafs v2.0" in output
+    assert "QuranEnc.com" in output
+    assert "Test Arabic attribution." in output
     assert "HadeethEnc" in output
 
 

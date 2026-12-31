@@ -1,7 +1,7 @@
 """Canonical Surah display metadata used to seed every local database.
 
 Names and spellings follow the quran-cli project dataset. This is metadata only;
-canonical Quran verse text is imported separately from Tanzil.
+canonical Quran verse text is imported separately from its selected source edition.
 """
 
 SURAHS = [

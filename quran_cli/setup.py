@@ -14,26 +14,18 @@ import zipfile
 from pathlib import Path
 
 from .database import DatabaseError, ValidationError, connect, initialize_database
-from .import_tanzil import load_tanzil_txt
 from .import_arabic import import_arabic_dataset
+from .import_quranenc_hafs import (
+    ARCHIVE_URL as HAFS_ARCHIVE_URL,
+    DATASET_KEY as HAFS_DATASET_KEY,
+    parse_archive as parse_hafs_archive,
+    install_font_assets,
+)
 from .import_quranenc_chichewa import (
     LANGUAGE_CODE, SOURCE_NAME, TRANSLATOR,
     fetch_complete_dataset, import_quranenc_translation,
 )
 from .import_hadeethenc import SOURCE_URL as HADEETH_DOWNLOAD_URL, import_hadeethenc, open_source_database
-
-TANZIL_DOWNLOAD_URL = (
-    "https://tanzil.net/pub/download/index.php"
-)
-TANZIL_FORM = {
-    "quranType": "uthmani",
-    "outType": "txt-2",
-    "agree": "true",
-    "marks": "true",
-    "sajdah": "true",
-    "tatweel": "true",
-}
-
 
 def _download(url: str, *, data: bytes | None = None, timeout: float = 45.0) -> bytes:
     request = urllib.request.Request(
@@ -86,6 +78,22 @@ def _count(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> int:
     return int(conn.execute(sql, params).fetchone()[0])
 
 
+def _get_arabic_source(conn: sqlite3.Connection) -> dict | None:
+    """Return Arabic provenance only when exactly one Uthmani source exists."""
+    rows = conn.execute(
+        """SELECT dataset_key, edition, source_name, source_url,
+                  license, attribution
+           FROM content_sources
+           WHERE text_type='uthmani'
+           LIMIT 2"""
+    ).fetchall()
+
+    if len(rows) != 1:
+        return None
+
+    return dict(rows[0])
+
+
 def _confirm_content_terms(accept_terms: bool) -> None:
     """Require explicit confirmation before downloading third-party content."""
     if accept_terms:
@@ -93,13 +101,14 @@ def _confirm_content_terms(accept_terms: bool) -> None:
 
     if not sys.stdin.isatty():
         raise ValidationError(
-            "Content terms have not been accepted. Review the Tanzil, QuranEnc, "
-            "and HadeethEnc terms, then rerun with --accept-content-terms."
+            "Content terms have not been accepted. Review the QuranEnc, "
+            "Tanzil, and HadeethEnc terms, then rerun with --accept-content-terms."
         )
 
     print("\nBefore downloading content, review the providers and their terms:")
-    print("  Tanzil Project: https://tanzil.net/docs/text_license")
+    print("  QuranEnc Hafs v20: https://quranenc.com/en/home/api/")
     print("  QuranEnc: https://quranenc.com")
+    print("  Tanzil Project (optional importer): https://tanzil.net/docs/text_license")
     print("  HadeethEnc: https://hadeethenc.com")
     print("The CLI preserves imported source text and stores provider attribution.")
     try:
@@ -132,6 +141,8 @@ def install(
                 "SELECT COUNT(*) FROM hadith_entries he JOIN hadith_collections hc ON hc.id=he.collection_id WHERE hc.collection_key='hadeethenc-en'",
             )
 
+            arabic_source = _get_arabic_source(conn) if arabic_count else None
+
             needs_download = (
                 arabic_count == 0 or translation_count == 0 or hadith_count == 0
             )
@@ -140,25 +151,32 @@ def install(
 
             print("[2/4] Checking and downloading missing content...")
             arabic_payload = None
+            arabic_fonts = None
+            arabic_dataset_key = (
+                arabic_source["dataset_key"] if arabic_source else None
+            )
+
             if arabic_count == 0:
-                print("Downloading verified Uthmani Quran text from Tanzil...")
-                text = _download(
-                    TANZIL_DOWNLOAD_URL,
-                    data=urllib.parse.urlencode(TANZIL_FORM).encode("ascii"),
-                    timeout=timeout,
-                )
-                arabic_file = temp / "tanzil-uthmani.txt"
-                arabic_file.write_bytes(text)
-                arabic_payload = load_tanzil_txt(arabic_file)
-                if len(arabic_payload["verses"]) != 6236:
-                    raise ValidationError(
-                        f"Tanzil returned {len(arabic_payload['verses'])} verses; expected 6,236."
-                    )
+                print("Downloading QuranEnc Uthmanic Hafs v20 text and fonts...")
+                archive = _download(HAFS_ARCHIVE_URL, timeout=timeout)
+                arabic_payload, arabic_fonts = parse_hafs_archive(archive)
+                arabic_dataset_key = HAFS_DATASET_KEY
             elif arabic_count != 6236:
                 raise ValidationError(
                     f"Database contains {arabic_count} Arabic verses, not 6,236. "
                     "Setup will not overwrite or mix Quran editions."
                 )
+            elif arabic_dataset_key == HAFS_DATASET_KEY:
+                font_dir = (
+                    database.resolve().parent / "quran-cli-assets" / "fonts"
+                )
+                if not (
+                    (font_dir / "Hafs_20.ttf").is_file()
+                    and (font_dir / "Hafs_20.woff2").is_file()
+                ):
+                    print("Downloading missing QuranEnc Hafs v20 font assets...")
+                    archive = _download(HAFS_ARCHIVE_URL, timeout=timeout)
+                    _, arabic_fonts = parse_hafs_archive(archive)
 
             translation_data = None
             if translation_count == 0:
@@ -224,6 +242,17 @@ def install(
                         "The translation cannot be presented without its required version."
                     )
                 chichewa_version = edition["version"].strip()
+
+                arabic_source = None
+                if arabic_dataset_key:
+                    source_row = conn.execute(
+                        """SELECT edition, source_name, attribution
+                           FROM content_sources WHERE dataset_key=?""",
+                        (arabic_dataset_key,),
+                    ).fetchone()
+                    if source_row is not None:
+                        arabic_source = dict(source_row)
+
                 if (
                     integrity != "ok" or foreign_key_errors
                     or final_arabic != 6236 or final_translation != 6236
@@ -235,6 +264,11 @@ def install(
                         f"Arabic={final_arabic}, Chichewa={final_translation}, "
                         f"Hadith={final_hadith}."
                     )
+                # All downloads, imports, and database checks have succeeded.
+                # Install matching fonts immediately before committing.
+                if arabic_fonts is not None:
+                    install_font_assets(database, arabic_fonts)
+
                 conn.execute("RELEASE SAVEPOINT first_run_setup")
                 conn.commit()
             except Exception:
@@ -245,6 +279,18 @@ def install(
 
     return {
         "arabic": 6236,
+        "arabic_edition": (
+            arabic_source["edition"] if arabic_source
+            else "Existing edition (source metadata unavailable)"
+        ),
+        "arabic_source": (
+            arabic_source["source_name"] if arabic_source
+            else "Unknown source"
+        ),
+        "arabic_attribution": (
+            arabic_source["attribution"] if arabic_source
+            else "Arabic source attribution is unavailable in this legacy database."
+        ),
         "chichewa": 6236,
         "chichewa_version": chichewa_version,
         "hadith": final_hadith,
@@ -274,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print("\nQuran CLI content setup completed.")
-    print(f"Arabic Quran verses: {result['arabic']:,}/6,236 (Tanzil Uthmani)")
+    print(f"Arabic Quran verses: {result['arabic']:,}/6,236 ({result['arabic_edition']}; {result['arabic_source']})")
     print(f"Chichewa translation: {result['chichewa']:,}/6,236 (QuranEnc)")
     print(f"Chichewa Translation - Khalid Ibrahim Batyala, version {result['chichewa_version'].removeprefix('V').removeprefix('v')}. Source: QuranEnc.com")
     print(f"HadeethEnc English Hadith records: {result['hadith']:,}")

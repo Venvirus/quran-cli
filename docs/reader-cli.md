@@ -18,7 +18,7 @@ Start the guided setup:
 quran-cli
 ```
 
-The setup downloads the Tanzil Uthmani Quran, the QuranEnc Chichewa translation and the HadeethEnc English dataset. It asks for confirmation that you have reviewed the applicable provider terms before downloading content. It validates the source data, imports it into the local database and checks SQLite integrity and record counts.
+For a fresh database, setup downloads the QuranEnc Uthmanic Hafs v20 Quran text and matching fonts, the QuranEnc Chichewa translation and the HadeethEnc English dataset. Existing complete Arabic datasets are preserved and are not replaced. It asks for confirmation that you have reviewed the applicable provider terms before downloading content. It validates the source data, imports it into the local database and checks SQLite integrity and record counts.
 
 For an explicitly non-interactive setup after reviewing and accepting the provider terms:
 

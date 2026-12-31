@@ -165,20 +165,19 @@ def _print_verse(conn, row, language: str | None = None) -> None:
 
 def command_setup(args) -> int:
     from .setup import install
-    from .import_tanzil import TANZIL_ATTRIBUTION
     from .import_quranenc_chichewa import ATTRIBUTION as QURANENC_ATTRIBUTION
     from .import_hadeethenc import ATTRIBUTION as HADEETHENC_ATTRIBUTION
 
     result = install(args.database, timeout=args.timeout, accept_terms=args.accept_content_terms)
     print("\nQuran CLI content setup completed.")
-    print(f"Arabic Quran verses: {result['arabic']:,}/6,236 (Tanzil Uthmani)")
+    print(f"Arabic Quran verses: {result['arabic']:,}/6,236 ({result['arabic_edition']}; {result['arabic_source']})")
     print(f"Chichewa translation: {result['chichewa']:,}/6,236 (QuranEnc)")
     print(f"Chichewa Translation - Khalid Ibrahim Batyala, version {result['chichewa_version'].removeprefix('V').removeprefix('v')}. Source: QuranEnc.com")
     print(f"HadeethEnc English Hadith records: {result['hadith']:,}")
     print(f"Local database: {result['database']}")
     print("Your content is now stored locally for offline reading.")
     print("\nCONTENT ATTRIBUTION")
-    print(TANZIL_ATTRIBUTION)
+    print(result["arabic_attribution"])
     print(QURANENC_ATTRIBUTION)
     print(HADEETHENC_ATTRIBUTION)
     print("Keep these notices with any permitted redistribution of the content.")
