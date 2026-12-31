@@ -173,7 +173,7 @@ def command_setup(args) -> int:
     print("\nQuran CLI content setup completed.")
     print(f"Arabic Quran verses: {result['arabic']:,}/6,236 (Tanzil Uthmani)")
     print(f"Chichewa translation: {result['chichewa']:,}/6,236 (QuranEnc)")
-    print(f"Chichewa Translation - Khalid Ibrahim Batyala, version {result['chichewa_version'].removeprefix('V')}. Source: QuranEnc.com")
+    print(f"Chichewa Translation - Khalid Ibrahim Batyala, version {result['chichewa_version'].removeprefix('V').removeprefix('v')}. Source: QuranEnc.com")
     print(f"HadeethEnc English Hadith records: {result['hadith']:,}")
     print(f"Local database: {result['database']}")
     print("Your content is now stored locally for offline reading.")
@@ -352,11 +352,15 @@ def command_translation_list(args) -> int:
     with open_database(args.database) as conn:
         rows = conn.execute(
             """
-            SELECT language_code, translator, source_name,
-                   COUNT(*) AS verse_count
-            FROM translations
-            GROUP BY language_code, translator, source_name
-            ORDER BY language_code, translator, source_name
+            SELECT t.language_code, t.translator, t.source_name,
+                   COUNT(*) AS verse_count, e.version
+            FROM translations AS t
+            LEFT JOIN translation_editions AS e
+              ON e.language_code=t.language_code
+             AND e.translator=t.translator
+             AND e.source_name=t.source_name
+            GROUP BY t.language_code, t.translator, t.source_name, e.version
+            ORDER BY t.language_code, t.translator, t.source_name
             """
         ).fetchall()
 
@@ -366,9 +370,13 @@ def command_translation_list(args) -> int:
 
     print("LANGUAGE  VERSES  TRANSLATOR / SOURCE")
     for row in rows:
+        version = (
+            f" (version {row['version'].removeprefix('V').removeprefix('v')})"
+            if row["language_code"] == "nya" and row["version"] else ""
+        )
         print(
             f"{row['language_code']:<8}  {row['verse_count']:>6}  "
-            f"{row['translator']} / {row['source_name']}"
+            f"{row['translator']} / {row['source_name']}{version}"
         )
     return 0
 
