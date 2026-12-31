@@ -70,32 +70,17 @@ def test_fetch_metadata_uses_catalogue_metadata(monkeypatch):
     }
 
 
-def test_fetch_metadata_uses_fallback_when_catalogue_omits_translation(monkeypatch):
-    requested_urls = []
-
+def test_fetch_metadata_rejects_catalogue_without_translation_version(monkeypatch):
     def fake_request(url, timeout):
-        requested_urls.append(url)
-
-        if "translations/list/" in url:
-            return {"translations": []}
-
-        return valid_surah_one_payload()
+        return {"translations": []}
 
     monkeypatch.setattr(
         "quran_cli.import_quranenc_chichewa._request_json",
         fake_request,
     )
 
-    assert fetch_metadata() == {
-        "version": "unknown",
-        "last_update": None,
-        "title": "Chichewa Translation",
-    }
-
-    assert requested_urls == [
-        "https://quranenc.com/api/v1/translations/list/?localization=en",
-        "https://quranenc.com/api/v1/translation/sura/chichewa_betala/1",
-    ]
+    with pytest.raises(ValidationError, match="version metadata"):
+        fetch_metadata()
 
 
 def test_fetch_metadata_rejects_malformed_catalogue(monkeypatch):

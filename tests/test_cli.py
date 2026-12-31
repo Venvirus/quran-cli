@@ -280,6 +280,12 @@ def test_translation_header_includes_exact_quranenc_version_line(tmp_path, capsy
     db = prepared_db(tmp_path)
     with open_database(db) as conn:
         conn.execute(
+            """UPDATE translations
+               SET translator = 'Khalid Ibrahim Batyala',
+                   source_name = 'QuranEnc.com'
+               WHERE language_code = 'nya'"""
+        )
+        conn.execute(
             """INSERT INTO translation_editions
                (language_code, translator, source_name, translation_key,
                 version, last_update, title)
