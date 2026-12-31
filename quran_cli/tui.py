@@ -140,46 +140,67 @@ def _read_surah(stdscr, database: str, number: int) -> None:
         _message(stdscr, f"No Ayah metadata is available for Surah {number}.")
         return
 
-    position = 0
+    # Build one continuous reading view. The viewport scrolls through the
+    # complete Surah instead of requiring the user to advance Ayah by Ayah.
+    lines = []
+    width = max(20, stdscr.getmaxyx()[1] - 8)
+    for ayah, source, translations in verses:
+        lines.append((f"{number}:{ayah}", curses.color_pair(3) | curses.A_BOLD))
+        if source:
+            transliteration = _format_latin_transliteration(source, f"{number}:{ayah}")
+            lines.extend((line, curses.color_pair(4)) for line in
+                         (textwrap.wrap(transliteration, width=width) or [""]))
+        else:
+            lines.append(("[Transliteration not cached for this Ayah]", curses.A_DIM))
+        if translations:
+            for translation in translations:
+                lines.extend((line, curses.color_pair(2)) for line in
+                             (textwrap.wrap(translation, width=width) or [""]))
+        else:
+            lines.append(("[Chichewa translation not available]", curses.A_DIM))
+        lines.append(("", curses.A_NORMAL))
+
+    offset = 0
     while True:
         height = _header(
             stdscr,
             f"{info['name_english'] or f'Surah {number}'}  •  {total} Ayahs",
         )
-        ayah, source, translations = verses[position]
-        _safe_add(stdscr, 6, 3, f"{number}:{ayah}", curses.color_pair(3) | curses.A_BOLD)
-        y = 8
-        width = max(20, stdscr.getmaxyx()[1] - 8)
-        if source:
-            display_lines = [
-                (_format_latin_transliteration(source, f"{number}:{ayah}"), curses.color_pair(4))
-            ]
-        else:
-            display_lines = [
-                ("[Transliteration not cached for this Ayah]", curses.A_DIM)
-            ]
-        if translations:
-            display_lines.extend((translation, curses.color_pair(2)) for translation in translations)
-        else:
-            display_lines.append(("[Chichewa translation not available]", curses.A_DIM))
+        body_top = 6
+        body_bottom = max(body_top + 1, height - 4)
+        visible = body_bottom - body_top
+        max_offset = max(0, len(lines) - visible)
+        offset = min(offset, max_offset)
 
-        for value, attr in display_lines:
-            for wrapped in textwrap.wrap(value, width=width) or [""]:
-                if y >= height - 4:
-                    break
-                _safe_add(stdscr, y, 4, wrapped, attr)
-                y += 1
-            y += 1
-        _safe_add(stdscr, height - 4, 3, f"Ayah {position + 1} of {total}", curses.A_DIM)
+        for screen_row, (value, attr) in enumerate(lines[offset:offset + visible]):
+            _safe_add(stdscr, body_top + screen_row, 4, value, attr)
+
+        _safe_add(
+            stdscr, height - 4, 3,
+            f"Lines {offset + 1}-{min(offset + visible, len(lines))} of {len(lines)}",
+            curses.A_DIM,
+        )
+        _safe_add(
+            stdscr, height - 2, 2,
+            "↑/↓ Scroll   PgUp/PgDn Page   B Back   Q Quit",
+            curses.A_DIM,
+        )
         stdscr.refresh()
         key = stdscr.getch()
-        if key in (curses.KEY_RIGHT, ord("n"), ord(" ")):
-            position = min(len(verses) - 1, position + 1)
-        elif key in (curses.KEY_LEFT, ord("p")):
-            position = max(0, position - 1)
+        if key in (curses.KEY_DOWN, ord("j")):
+            offset = min(max_offset, offset + 1)
+        elif key in (curses.KEY_UP, ord("k")):
+            offset = max(0, offset - 1)
+        elif key == curses.KEY_NPAGE:
+            offset = min(max_offset, offset + visible)
+        elif key == curses.KEY_PPAGE:
+            offset = max(0, offset - visible)
+        elif key == curses.KEY_HOME:
+            offset = 0
+        elif key == curses.KEY_END:
+            offset = max_offset
         elif key in (ord("b"), 27, ord("q")):
             return
-
 
 def _read_reference(stdscr, database: str) -> None:
     curses.echo()
