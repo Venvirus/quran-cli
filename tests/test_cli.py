@@ -27,7 +27,8 @@ def test_init_and_surah_list(tmp_path, capsys):
     output = capsys.readouterr().out
     assert "Database initialized" in output
     assert "114." in output
-    assert "Surah 1" in output
+    assert "Al-Faatiha" in output
+    assert "الفاتحة" in output
 
 
 def test_read_verse_and_translation(tmp_path, capsys):
