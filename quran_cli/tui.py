@@ -44,7 +44,17 @@ def _header(stdscr, subtitle: str = "") -> int:
     stdscr.erase()
     _center(stdscr, 1, "QURAN CLI", curses.color_pair(3) | curses.A_BOLD)
     _center(stdscr, 2, "Read • Reflect • Learn", curses.A_DIM)
-    _safe_add(stdscr, 4, 2, subtitle, curses.color_pair(1) | curses.A_BOLD)
+    _center(
+        stdscr, 3,
+        "Chichewa translation: QuranEnc.com  |  Transliteration: Quran Foundation",
+        curses.color_pair(1) | curses.A_DIM,
+    )
+    _center(
+        stdscr, 4,
+        "QuranEnc.com content used with permission from IslamHouse.com",
+        curses.A_DIM,
+    )
+    _safe_add(stdscr, 5, 2, subtitle, curses.color_pair(1) | curses.A_BOLD)
     _safe_add(stdscr, height - 2, 2, "↑/↓ Navigate   ENTER Select   B Back   Q Quit", curses.A_DIM)
     return height
 
