@@ -46,6 +46,32 @@ Read one verse with the Chichewa translation:
 quran-cli read 1:1 --language nya
 ```
 
+The Chichewa translation is labelled with its provider version and source, for example:
+
+```text
+Chichewa Translation - Khalid Ibrahim Batyala, version 1.0.0. Source: QuranEnc.com
+```
+
+The version is read from QuranEnc's translation catalogue when the dataset is imported and stored with the local edition metadata. Before each release, verify the current edition and version on the [QuranEnc Chichewa page](https://quranenc.com/en/browse/chichewa_betala).
+
+## Arabic terminal rendering
+
+The source Quran text remains unchanged in SQLite. For display, the CLI applies Arabic letter shaping and right-to-left ordering. In automatic mode, Arabic is omitted from non-interactive or non-UTF-8 output rather than displaying potentially misleading text.
+
+If your UTF-8 terminal supports Arabic glyphs but automatic mode suppresses it, force display:
+
+```bash
+QURAN_CLI_ARABIC=on quran-cli s 1
+```
+
+If your terminal cannot render Arabic correctly, suppress it explicitly:
+
+```bash
+QURAN_CLI_ARABIC=off quran-cli s 1
+```
+
+The `arabic-reshaper` and `python-bidi` dependencies are installed with the package. These affect terminal presentation only; they do not modify the stored Quran text.
+
 Read an entire Surah:
 
 ```bash
