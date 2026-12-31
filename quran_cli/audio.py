@@ -96,6 +96,31 @@ def play_everyayah(surah,ayah,reciter):
     playlist.write_text("#EXTM3U\n"+"\n".join(entries)+"\n",encoding="utf-8")
     _play_source(str(playlist)); return f"Surah {surah} (all {count} Ayahs)"
 
+def play_quran_foundation(surah, ayah, recitation_id):
+    from .quran_foundation import fetch_recitation_audio
+    if not 1 <= surah <= 114:
+        raise AudioError("Surah must be between 1 and 114.")
+    try:
+        recitation_id = int(recitation_id)
+    except (TypeError, ValueError) as exc:
+        raise AudioError("Quran Foundation reciter must be a numeric recitation ID. List them with audio reciters --provider qf.") from exc
+    files = fetch_recitation_audio(
+        recitation_id,
+        verse_key=f"{surah}:{ayah}" if ayah is not None else None,
+        chapter_number=surah if ayah is None else None,
+    )
+    if ayah is not None:
+        _play_source(files[0]["url"])
+        return f"Surah {surah}, Ayah {ayah}"
+    playlist = _runtime_dir() / f"qf-surah-{surah:03d}-{recitation_id}.m3u"
+    playlist.write_text(
+        "#EXTM3U\\n" + "\\n".join(item["url"] for item in files) + "\\n",
+        encoding="utf-8",
+    )
+    _play_source(str(playlist))
+    return f"Surah {surah} ({len(files)} audio files)"
+
+
 def playback_control(action):
     commands={"pause":["set_property","pause",True],"resume":["set_property","pause",False],"stop":["stop"]}
     if action not in commands: raise AudioError(f"Unsupported playback action: {action}")
@@ -103,10 +128,24 @@ def playback_control(action):
         raise AudioError("No active Quran CLI mpv session. Start playback first.")
 
 def list_audio(provider):
-    if provider in ("all","chichewa"):
-        tracks=load_chichewa_tracks(); print(f"Chichewa audio ({len(tracks)} recordings)")
-        for track in tracks: print(f"  {track['title']}")
-    if provider in ("all","everyayah"):
+    if provider in ("all", "chichewa"):
+        tracks = load_chichewa_tracks()
+        print(f"Chichewa audio ({len(tracks)} recordings)")
+        for track in tracks:
+            print(f"  {track['title']}")
+    if provider in ("all", "everyayah"):
         print("EveryAyah reciters")
-        for key,name in reciter_choices(): print(f"  {key:<12} {name}")
+        for key, name in reciter_choices():
+            print(f"  {key:<12} {name}")
+    if provider in ("all", "qf"):
+        from .quran_foundation import fetch_audio_recitations
+        try:
+            recitations = fetch_audio_recitations()
+        except Exception as exc:
+            raise AudioError(str(exc)) from exc
+        print("Quran Foundation ayah-by-ayah recitations")
+        for item in recitations:
+            name = item.get("reciter_name") or item.get("translated_name") or "Unknown reciter"
+            style = item.get("style") or "style not specified"
+            print(f"  {item['id']:<5} {name} ({style})")
     return 0
