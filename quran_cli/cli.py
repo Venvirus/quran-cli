@@ -664,6 +664,20 @@ def command_audio_play(args) -> int:
     return 0
 
 
+def command_audio_ui(args) -> int:
+    from .audio import AudioError
+    from .audio_tui import run
+    try:
+        run()
+    except AudioError as exc:
+        print(f"Audio error: {exc}", file=sys.stderr)
+        return 1
+    except curses.error:
+        print("Terminal does not support the audio interface. Use quran-cli audio play instead.", file=sys.stderr)
+        return 1
+    return 0
+
+
 def command_audio_control(args) -> int:
     from .audio import AudioError, playback_control
     try:
@@ -756,6 +770,11 @@ def build_parser() -> argparse.ArgumentParser:
         "audio", help="play Chichewa recordings and Quran recitations"
     )
     audio_commands = audio_parser.add_subparsers(dest="audio_action", required=True)
+    audio_ui_parser = audio_commands.add_parser(
+        "ui", aliases=["player"], help="open the interactive visual audio player"
+    )
+    audio_ui_parser.set_defaults(handler=command_audio_ui)
+
     audio_list_parser = audio_commands.add_parser(
         "reciters", aliases=["list", "providers"], help="list audio providers and reciters"
     )
