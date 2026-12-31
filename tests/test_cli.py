@@ -1,7 +1,16 @@
 import sqlite3
 
+import pytest
+
 from quran_cli.cli import main
 from quran_cli.database import import_verses, initialize_database, open_database
+
+
+@pytest.fixture(autouse=True)
+def preserve_source_arabic_in_cli_output_tests(monkeypatch):
+    from quran_cli import cli
+
+    monkeypatch.setattr(cli, "_format_arabic_text", lambda text: text)
 
 
 def prepared_db(tmp_path):
@@ -228,6 +237,7 @@ def test_no_arguments_start_first_run_setup(monkeypatch, capsys):
         return {
             "arabic": 6236,
             "chichewa": 6236,
+            "chichewa_version": "V1.0.0",
             "hadith": 2328,
             "database": "/tmp/quran-cli-test/quran.db",
         }
@@ -239,6 +249,7 @@ def test_no_arguments_start_first_run_setup(monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "Starting first-run content setup" in output
     assert "6,236/6,236" in output
+    assert "version 1.0.0. Source: QuranEnc.com" in output
     assert "2,328" in output
     assert "Tanzil Project" in output
     assert "Copyright (C) 2007-2021 Tanzil Project" in output
@@ -256,3 +267,26 @@ def test_setup_handles_sqlite_errors(monkeypatch, capsys):
 
     assert main(["setup"]) == 1
     assert "database is locked" in capsys.readouterr().err
+
+
+
+def test_translation_header_includes_exact_quranenc_version_line(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    with open_database(db) as conn:
+        conn.execute(
+            """INSERT INTO translation_editions
+               (language_code, translator, source_name, translation_key,
+                version, last_update, title)
+               VALUES ('nya', 'Khalid Ibrahim Batyala', 'QuranEnc.com',
+                       'chichewa_betala', 'V1.0.0', '2022-04-04',
+                       'Chichewa Translation')"""
+        )
+
+    assert main([
+        "--database", str(db), "read", "1:1", "--language", "nya",
+    ]) == 0
+    output = capsys.readouterr().out
+    assert (
+        "Chichewa Translation - Khalid Ibrahim Batyala, "
+        "version 1.0.0. Source: QuranEnc.com"
+    ) in output
