@@ -276,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
     print("\nQuran CLI content setup completed.")
     print(f"Arabic Quran verses: {result['arabic']:,}/6,236 (Tanzil Uthmani)")
     print(f"Chichewa translation: {result['chichewa']:,}/6,236 (QuranEnc)")
+    print(f"Chichewa Translation - Khalid Ibrahim Batyala, version {result['chichewa_version'].removeprefix('V').removeprefix('v')}. Source: QuranEnc.com")
     print(f"HadeethEnc English Hadith records: {result['hadith']:,}")
     print(f"Local database: {result['database']}")
     print("Your content is now stored locally for offline reading.")
