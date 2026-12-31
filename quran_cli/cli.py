@@ -62,26 +62,20 @@ def _format_arabic_text(text: str) -> str:
     """
     mode = os.environ.get("QURAN_CLI_ARABIC", "auto").strip().lower()
     if mode in {"0", "off", "false", "never"}:
-        return "[Arabic text omitted by QURAN_CLI_ARABIC setting]"
+        return "[Arabic omitted]"
     if mode not in {"auto", "1", "on", "true", "always"}:
-        return "[Arabic text omitted: invalid QURAN_CLI_ARABIC setting]"
+        return "[Arabic omitted]"
 
     if mode == "auto":
         encoding = (getattr(sys.stdout, "encoding", None) or "").lower()
         if not sys.stdout.isatty() or encoding.replace("-", "") != "utf8":
-            return (
-                "[Arabic text omitted: terminal does not advertise interactive "
-                "UTF-8 output. Set QURAN_CLI_ARABIC=on to override.]"
-            )
+            return "[Arabic omitted]"
 
     try:
         import arabic_reshaper
         from bidi.algorithm import get_display
     except ImportError:
-        return (
-            "[Arabic text omitted: install quran-cli with its Arabic rendering "
-            "dependencies to enable joined right-to-left text.]"
-        )
+        return "[Arabic omitted: install Arabic rendering dependencies]"
 
     reshaper = arabic_reshaper.ArabicReshaper(
         configuration={
