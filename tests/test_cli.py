@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from quran_cli import cli, import_quranenc_chichewa as quranenc
+from quran_cli import import_quranenc_chichewa as quranenc
 from quran_cli.database import ValidationError
 
 from quran_cli.cli import main
@@ -59,7 +59,7 @@ def test_read_verse_and_translation(tmp_path, capsys):
 def test_read_missing_verse_reports_unavailable(tmp_path, capsys):
     db = prepared_db(tmp_path)
     assert main(["--database", str(db), "read", "2:255"]) == 1
-    assert "not available" in capsys.readouterr().out
+    assert "No cached transliteration" in capsys.readouterr().err
 
 
 def test_read_surah(tmp_path, capsys):
