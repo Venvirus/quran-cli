@@ -231,23 +231,45 @@ def _ensure_tables(conn: sqlite3.Connection) -> None:
 
 
 def _refresh_ayah_search_index(conn: sqlite3.Connection) -> None:
-    """Build one searchable Latin transliteration row per Ayah."""
+    """Build source-preserving Ayah rows and a normalized Latin search index."""
+    import re
+    import unicodedata
+
+    rows = conn.execute("""
+        SELECT verse_key, text
+        FROM qf_transliteration_words
+        WHERE verse_key IS NOT NULL AND char_type_name='word'
+        ORDER BY
+            CAST(substr(verse_key, 1, instr(verse_key, ':') - 1) AS INTEGER),
+            CAST(substr(verse_key, instr(verse_key, ':') + 1) AS INTEGER),
+            position, id
+    """).fetchall()
+    ayahs: dict[str, list[str]] = {}
+    for row in rows:
+        ayahs.setdefault(row["verse_key"], []).append(row["text"])
+
     conn.execute("DELETE FROM qf_transliteration_ayahs")
-    conn.execute("""
-        INSERT INTO qf_transliteration_ayahs(verse_key, text)
-        SELECT verse_key, group_concat(text, ' ')
-        FROM (
-            SELECT verse_key, text
-            FROM qf_transliteration_words
-            WHERE verse_key IS NOT NULL AND char_type_name='word'
-            ORDER BY
-                CAST(substr(verse_key, 1, instr(verse_key, ':') - 1) AS INTEGER),
-                CAST(substr(verse_key, instr(verse_key, ':') + 1) AS INTEGER),
-                position, id
+    conn.execute("DELETE FROM qf_transliteration_fts")
+    for verse_key, words in ayahs.items():
+        source_text = " ".join(words)
+        searchable_words = []
+        for word in words:
+            normalized = unicodedata.normalize("NFKD", word.casefold())
+            normalized = normalized.encode("ascii", "ignore").decode("ascii")
+            tokens = re.findall(r"[a-z0-9]+", normalized)
+            # Quran Foundation's connected article spelling "l-lahi"
+            # should also be discoverable with the familiar query "Allah".
+            if tokens == ["l", "lahi"]:
+                tokens = ["allahi"]
+            searchable_words.extend(tokens)
+        conn.execute(
+            "INSERT INTO qf_transliteration_ayahs(verse_key, text) VALUES (?, ?)",
+            (verse_key, source_text),
         )
-        GROUP BY verse_key
-    """)
-    conn.execute("INSERT INTO qf_transliteration_fts(qf_transliteration_fts) VALUES ('rebuild')")
+        conn.execute(
+            "INSERT INTO qf_transliteration_fts(verse_key, text) VALUES (?, ?)",
+            (verse_key, " ".join(searchable_words)),
+        )
 
 
 def search_transliteration(
@@ -261,6 +283,13 @@ def search_transliteration(
         return []
     if not isinstance(limit, int) or not 1 <= limit <= 500:
         raise QuranFoundationError("Search limit must be between 1 and 500.")
+    exists = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='qf_transliteration_fts'"
+    ).fetchone()
+    if exists is None:
+        raise QuranFoundationError(
+            "No cached transliteration is available. Run: quran-cli sync"
+        )
     normalized = unicodedata.normalize("NFKD", query.casefold())
     normalized = normalized.encode("ascii", "ignore").decode("ascii")
     tokens = re.findall(r"[a-z0-9]+", normalized)
