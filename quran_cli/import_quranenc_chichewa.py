@@ -24,8 +24,6 @@ SOURCE_NAME = "QuranEnc.com"
 SOURCE_URL = "https://quranenc.com/en/browse/chichewa_betala"
 API_BASE = "https://quranenc.com/api/v1"
 
-FALLBACK_VERSION = "unknown"
-FALLBACK_LAST_UPDATE = None
 FALLBACK_TITLE = "Chichewa Translation"
 ATTRIBUTION = (
     "Translation of the meanings of the Noble Quran: Chichewa translation "
@@ -100,17 +98,10 @@ def fetch_metadata(timeout: float = 30.0) -> dict[str, Any]:
             "title": edition.get("title") or FALLBACK_TITLE,
         }
 
-    # The catalogue does not list this edition.
-    # Verify the actual Chichewa translation endpoint before proceeding.
-    probe_url = f"{API_BASE}/translation/sura/{TRANSLATION_KEY}/1"
-    probe_payload = _request_json(probe_url, timeout=timeout)
-    validate_surah_payload(1, probe_payload)
-
-    return {
-        "version": FALLBACK_VERSION,
-        "last_update": FALLBACK_LAST_UPDATE,
-        "title": FALLBACK_TITLE,
-    }
+    raise ValidationError(
+        "QuranEnc did not return version metadata for the Chichewa edition. "
+        "The translation will not be imported without its required version attribution."
+    )
 
 
 def _as_positive_int(value: Any, field: str, surah: int) -> int:
