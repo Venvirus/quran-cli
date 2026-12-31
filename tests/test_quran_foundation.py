@@ -108,3 +108,49 @@ def test_qf_audio_requires_exactly_one_reference():
 
     with pytest.raises(QuranFoundationError, match="exactly one"):
         fetch_recitation_audio(7)
+
+
+def test_indexed_transliteration_search_matches_prefix_phrase():
+    from quran_cli.quran_foundation import search_transliteration
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    _ensure_tables(conn)
+    _replace_snapshot(conn, [
+        {"id": 1, "text": "Bismi", "language_name": "english",
+         "verse_key": "1:1", "position": 1, "char_type_name": "word"},
+        {"id": 2, "text": "Allahi", "language_name": "english",
+         "verse_key": "1:1", "position": 2, "char_type_name": "word"},
+        {"id": 3, "text": "Ar-Rahmani", "language_name": "english",
+         "verse_key": "1:1", "position": 3, "char_type_name": "word"},
+        {"id": 4, "text": "Alhamdu", "language_name": "english",
+         "verse_key": "1:2", "position": 1, "char_type_name": "word"},
+    ])
+
+    rows = search_transliteration(conn, "ar rahm", 20)
+    assert [(row["verse_key"], row["text"]) for row in rows] == [
+        ("1:1", "Bismi Allahi Ar-Rahmani")
+    ]
+
+
+def test_indexed_transliteration_search_rejects_invalid_limit():
+    from quran_cli.quran_foundation import search_transliteration
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    _ensure_tables(conn)
+    with pytest.raises(QuranFoundationError, match="limit"):
+        search_transliteration(conn, "Allah", 0)
+
+
+def test_indexed_transliteration_search_returns_no_results_for_missing_phrase():
+    from quran_cli.quran_foundation import search_transliteration
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    _ensure_tables(conn)
+    _replace_snapshot(conn, [{
+        "id": 1, "text": "Bismi", "language_name": "english",
+        "verse_key": "1:1", "position": 1, "char_type_name": "word",
+    }])
+    assert search_transliteration(conn, "missing phrase") == []
