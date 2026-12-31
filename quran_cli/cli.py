@@ -355,7 +355,7 @@ def command_search(args) -> int:
         return 2
     if not 1 <= args.limit <= 500:
         print("Search limit must be between 1 and 500.", file=sys.stderr)
-        return 2
+        return 1
     with open_database(args.database) as conn:
         word_rows = conn.execute(
             """
