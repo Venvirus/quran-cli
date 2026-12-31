@@ -22,7 +22,7 @@ SURAHS = [
     {
         "surah_number": 3,
         "name_english": "Aal-i-Imraan",
-        "name_arabic": "ال عمران",
+        "name_arabic": "آل عمران",
         "revelation_place": "Medinan",
         "ayah_count": 200
     },
@@ -36,7 +36,7 @@ SURAHS = [
     {
         "surah_number": 5,
         "name_english": "Al-Maaida",
-        "name_arabic": "المايـدة",
+        "name_arabic": "المائدة",
         "revelation_place": "Medinan",
         "ayah_count": 120
     },
@@ -120,7 +120,7 @@ SURAHS = [
     {
         "surah_number": 17,
         "name_english": "Al-Israa",
-        "name_arabic": "الاسراء",
+        "name_arabic": "الإسراء",
         "revelation_place": "Meccan",
         "ayah_count": 111
     },
@@ -148,7 +148,7 @@ SURAHS = [
     {
         "surah_number": 21,
         "name_english": "Al-Anbiyaa",
-        "name_arabic": "الانبياء",
+        "name_arabic": "الأنبياء",
         "revelation_place": "Meccan",
         "ayah_count": 112
     },
@@ -162,7 +162,7 @@ SURAHS = [
     {
         "surah_number": 23,
         "name_english": "Al-Muminoon",
-        "name_arabic": "المومنون",
+        "name_arabic": "المؤمنون",
         "revelation_place": "Meccan",
         "ayah_count": 118
     },
@@ -232,7 +232,7 @@ SURAHS = [
     {
         "surah_number": 33,
         "name_english": "Al-Ahzaab",
-        "name_arabic": "الاحزاب",
+        "name_arabic": "الأحزاب",
         "revelation_place": "Medinan",
         "ayah_count": 73
     },
@@ -323,7 +323,7 @@ SURAHS = [
     {
         "surah_number": 46,
         "name_english": "Al-Ahqaf",
-        "name_arabic": "الاحقاف",
+        "name_arabic": "الأحقاف",
         "revelation_place": "Meccan",
         "ayah_count": 35
     },
@@ -610,7 +610,7 @@ SURAHS = [
     {
         "surah_number": 87,
         "name_english": "Al-A'laa",
-        "name_arabic": "الاعلى",
+        "name_arabic": "الأعلى",
         "revelation_place": "Meccan",
         "ayah_count": 19
     },
@@ -785,7 +785,7 @@ SURAHS = [
     {
         "surah_number": 112,
         "name_english": "Al-Ikhlaas",
-        "name_arabic": "الاخلاص",
+        "name_arabic": "الإخلاص",
         "revelation_place": "Meccan",
         "ayah_count": 4
     },
