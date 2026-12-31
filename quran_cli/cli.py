@@ -48,13 +48,13 @@ def _paint(text: str, color: str, *, bold: bool = False) -> str:
     """Apply terminal styling only when color output is enabled."""
     if not _supports_color():
         return text
-    prefix = ("\\033[1m" if bold else "") + color
-    return f"{prefix}{text}\\033[0m"
+    prefix = ("\033[1m" if bold else "") + color
+    return f"{prefix}{text}\033[0m"
 
 
 def _format_translation_text(text: str, language: str) -> str:
     # Keep source wording untouched; only style the displayed terminal text.
-    color = "\\033[32m" if language == "nya" else "\\033[97m"
+    color = "\033[32m" if language == "nya" else "\033[97m"
     return _paint(text, color)
 
 
@@ -102,15 +102,15 @@ def _print_translation_header(editions) -> None:
 
 def _print_verse(conn, row, language: str | None = None) -> None:
     surah, ayah = row["surah_number"], row["ayah_number"]
-    print(_paint(f"  {surah}:{ayah}", "\\033[38;5;117m", bold=True))
-    print(_paint(row["arabic_text"], "\\033[38;5;220m", bold=True))
+    print(_paint(f"  {surah}:{ayah}", "\033[38;5;117m", bold=True))
+    print(_paint(row["arabic_text"], "\033[38;5;220m", bold=True))
 
     if language:
         translations = _translation(conn, surah, ayah, language)
         if not translations:
             print(_paint(
                 f"[No {language} translation imported for {surah}:{ayah}]",
-                "\\033[38;5;244m",
+                "\033[38;5;244m",
             ))
         else:
             for item in translations:
@@ -392,37 +392,37 @@ def command_hadith_read(args) -> int:
 
     row = rows[0]
 
-    print(_paint(f"\\nHADITH  {row['hadith_reference']}", "\\033[38;5;117m", bold=True))
-    print(_paint(f"{row['collection_name']}  ·  {row['language_code']}", "\\033[38;5;244m"))
+    print(_paint(f"\nHADITH  {row['hadith_reference']}", "\033[38;5;117m", bold=True))
+    print(_paint(f"{row['collection_name']}  ·  {row['language_code']}", "\033[38;5;244m"))
 
     if row["title"]:
-        print(_paint(f"\\n{row['title']}", "\\033[38;5;220m", bold=True))
+        print(_paint(f"\n{row['title']}", "\033[38;5;220m", bold=True))
 
     if row["narrator"]:
-        print(_paint(f"NARRATOR  {row['narrator']}", "\\033[38;5;116m"))
+        print(_paint(f"NARRATOR  {row['narrator']}", "\033[38;5;116m"))
 
     if row["arabic_text"]:
-        print(_paint("\\nARABIC", "\\033[38;5;220m", bold=True))
-        print(_paint(row["arabic_text"], "\\033[38;5;220m", bold=True))
+        print(_paint("\nARABIC", "\033[38;5;220m", bold=True))
+        print(_paint(row["arabic_text"], "\033[38;5;220m", bold=True))
 
-    print(_paint("\\nTRANSLATION", "\\033[38;5;117m", bold=True))
-    print(_paint(row["text"], "\\033[97m"))
+    print(_paint("\nTRANSLATION", "\033[38;5;117m", bold=True))
+    print(_paint(row["text"], "\033[97m"))
 
     if row["grading"]:
-        print(_paint(f"\\nGRADING  {row['grading']}", "\\033[38;5;114m", bold=True))
+        print(_paint(f"\nGRADING  {row['grading']}", "\033[38;5;114m", bold=True))
 
     if row["explanation"]:
-        print(_paint("\\nEXPLANATION", "\\033[38;5;183m", bold=True))
-        print(_paint(row["explanation"], "\\033[38;5;252m"))
+        print(_paint("\nEXPLANATION", "\033[38;5;183m", bold=True))
+        print(_paint(row["explanation"], "\033[38;5;252m"))
 
     if row["source_attribution"]:
-        print(_paint(f"\\nATTRIBUTION  {row['source_attribution']}", "\\033[38;5;244m"))
+        print(_paint(f"\nATTRIBUTION  {row['source_attribution']}", "\033[38;5;244m"))
 
     if row["source_name"]:
-        print(_paint(f"SOURCE  {row['source_name']}", "\\033[38;5;244m"))
+        print(_paint(f"SOURCE  {row['source_name']}", "\033[38;5;244m"))
 
     if row["source_url"]:
-        print(_paint(f"SOURCE URL  {row['source_url']}", "\\033[38;5;244m"))
+        print(_paint(f"SOURCE URL  {row['source_url']}", "\033[38;5;244m"))
 
     return 0
 
