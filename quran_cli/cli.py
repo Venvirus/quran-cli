@@ -54,7 +54,7 @@ def _paint(text: str, color: str, *, bold: bool = False) -> str:
 
 def _format_translation_text(text: str, language: str) -> str:
     # Keep source wording untouched; only style the displayed terminal text.
-    color = "\033[32m" if language == "nya" else "\033[97m"
+    color = "\033[38;5;252m" if language == "nya" else "\033[97m"
     return _paint(text, color)
 
 
@@ -103,7 +103,7 @@ def _print_translation_header(editions) -> None:
 def _print_verse(conn, row, language: str | None = None) -> None:
     surah, ayah = row["surah_number"], row["ayah_number"]
     print(_paint(f"  {surah}:{ayah}", "\033[38;5;117m", bold=True))
-    print(_paint(row["arabic_text"], "\033[38;5;220m", bold=True))
+    print(_paint(row["arabic_text"], "\033[38;5;78m", bold=True))
 
     if language:
         translations = _translation(conn, surah, ayah, language)
@@ -222,7 +222,8 @@ def command_read(args) -> int:
         if surah_info:
             name = surah_info["name_english"] or f"Surah {surah}"
             arabic_name = surah_info["name_arabic"]
-            print(f"{name} ({arabic_name})" if arabic_name else name)
+            heading = f"{name} ({arabic_name})" if arabic_name else name
+            print(_paint(heading, "\033[38;5;220m", bold=True))
             print()
 
         if args.language:
@@ -261,8 +262,9 @@ def command_surah_read(args) -> int:
         total = surah["ayah_count"] or len(rows)
 
         print()
-        print(f"{name} ({arabic})" if arabic else name)
-        print(f"{place} • {total} Ayahs")
+        heading = f"{name} ({arabic})" if arabic else name
+        print(_paint(heading, "\033[38;5;220m", bold=True))
+        print(_paint(f"{place} • {total} Ayahs", "\033[38;5;244m"))
         print("=" * 48)
         print()
 
@@ -402,8 +404,8 @@ def command_hadith_read(args) -> int:
         print(_paint(f"NARRATOR  {row['narrator']}", "\033[38;5;116m"))
 
     if row["arabic_text"]:
-        print(_paint("\nARABIC", "\033[38;5;220m", bold=True))
-        print(_paint(row["arabic_text"], "\033[38;5;220m", bold=True))
+        print(_paint("\nARABIC", "\033[38;5;78m", bold=True))
+        print(_paint(row["arabic_text"], "\033[38;5;78m", bold=True))
 
     print(_paint("\nTRANSLATION", "\033[38;5;117m", bold=True))
     print(_paint(row["text"], "\033[97m"))
