@@ -81,6 +81,18 @@ def test_search(tmp_path, capsys):
     assert "1:2" in capsys.readouterr().out
 
 
+def test_search_accepts_latin_transliteration(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "search", "Allah"]) == 0
+    assert "1:1" in capsys.readouterr().out
+
+
+def test_search_accepts_hyphenated_ar_rahman(tmp_path, capsys):
+    db = prepared_db(tmp_path)
+    assert main(["--database", str(db), "search", "Ar-Rahman"]) == 0
+    assert "1:1" in capsys.readouterr().out
+
+
 def test_invalid_search_limit(tmp_path, capsys):
     db = prepared_db(tmp_path)
     assert main(["--database", str(db), "search", "الله", "--limit", "0"]) == 1

@@ -649,9 +649,9 @@ def build_parser() -> argparse.ArgumentParser:
     read_parser.set_defaults(handler=command_read)
 
     search_parser = commands.add_parser(
-        "search", aliases=["f"], help="search imported Arabic Quran text"
+        "search", aliases=["f"], help="search imported Quran text using Arabic or Latin transliteration"
     )
-    search_parser.add_argument("query", help="FTS5 search expression")
+    search_parser.add_argument("query", help="Arabic text or Latin transliteration, e.g. Allah or Ar-Rahman")
     search_parser.add_argument("--limit", type=int, default=20)
     search_parser.set_defaults(handler=command_search)
 
