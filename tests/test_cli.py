@@ -64,6 +64,17 @@ def test_read_verse_shows_transliteration_and_chichewa_by_default(tmp_path, caps
     assert output.count("Quran data provided by Quran Foundation.") == 1
 
 
+def test_read_colors_transliteration_green_and_chichewa_blue(tmp_path, capsys, monkeypatch):
+    db = prepared_db(tmp_path)
+    monkeypatch.setenv("QURAN_CLI_COLOR", "always")
+    assert main(["--database", str(db), "read", "1:1"]) == 0
+    output = capsys.readouterr().out
+    green = "\\033[38;5;78m"
+    blue = "\\033[38;5;117m"
+    assert green + "Bismillaahir Rahmaanir Raheem" in output
+    assert blue + "Mawu akudalitseni" in output
+
+
 def test_fatiha_uses_connected_reading_style():
     expected = {
         "1:1": "Bismillaahir Rahmaanir Raheem",
