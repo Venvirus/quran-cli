@@ -110,41 +110,67 @@ def _read_surah(stdscr, database: str, number: int) -> None:
         info = conn.execute(
             "SELECT name_english, ayah_count FROM surahs WHERE surah_number=?", (number,)
         ).fetchone()
-        keys = conn.execute(
-            """SELECT DISTINCT verse_key FROM qf_transliteration_words
-               WHERE verse_key LIKE ? AND char_type_name='word'
-               ORDER BY CAST(substr(verse_key, instr(verse_key, ':') + 1) AS INTEGER)""",
-            (f"{number}:%",),
-        ).fetchall()
+        if info is None:
+            _message(stdscr, f"Surah {number} was not found in the local database.")
+            return
+
+        # Use canonical Surah metadata for navigation. Do not infer the Ayah
+        # range from transliteration rows, which may be incomplete in a cache.
+        total = info["ayah_count"]
+        if not total:
+            row = conn.execute(
+                """SELECT MAX(CAST(substr(verse_key, instr(verse_key, ':') + 1) AS INTEGER))
+                   FROM qf_transliteration_words
+                   WHERE verse_key LIKE ? AND char_type_name='word'""",
+                (f"{number}:%",),
+            ).fetchone()
+            total = row[0] or 0
+
         verses = []
-        for item in keys:
-            ayah = int(item["verse_key"].split(":", 1)[1])
+        for ayah in range(1, total + 1):
             source = get_verse_transliteration(conn, number, ayah)
-            if source:
-                translations = _translation(conn, number, ayah, "nya")
-                verses.append((ayah, source, [entry["text"] for entry in translations]))
+            translations = _translation(conn, number, ayah, "nya")
+            verses.append((
+                ayah,
+                source,
+                [entry["text"] for entry in translations],
+            ))
+
     if not verses:
-        _message(stdscr, f"No cached transliteration for Surah {number}. Run quran-cli sync.")
+        _message(stdscr, f"No Ayah metadata is available for Surah {number}.")
         return
 
     position = 0
     while True:
-        height = _header(stdscr, f"{info['name_english'] or f'Surah {number}'}  •  {len(verses)} cached Ayahs")
+        height = _header(
+            stdscr,
+            f"{info['name_english'] or f'Surah {number}'}  •  {total} Ayahs",
+        )
         ayah, source, translations = verses[position]
         _safe_add(stdscr, 6, 3, f"{number}:{ayah}", curses.color_pair(3) | curses.A_BOLD)
-        lines = [(_format_latin_transliteration(source, f"{number}:{ayah}"), curses.color_pair(4))]
-        for translation in translations:
-            lines.append((translation, curses.color_pair(2)))
         y = 8
         width = max(20, stdscr.getmaxyx()[1] - 8)
-        for value, attr in lines:
+        if source:
+            display_lines = [
+                (_format_latin_transliteration(source, f"{number}:{ayah}"), curses.color_pair(4))
+            ]
+        else:
+            display_lines = [
+                ("[Transliteration not cached for this Ayah]", curses.A_DIM)
+            ]
+        if translations:
+            display_lines.extend((translation, curses.color_pair(2)) for translation in translations)
+        else:
+            display_lines.append(("[Chichewa translation not available]", curses.A_DIM))
+
+        for value, attr in display_lines:
             for wrapped in textwrap.wrap(value, width=width) or [""]:
                 if y >= height - 4:
                     break
                 _safe_add(stdscr, y, 4, wrapped, attr)
                 y += 1
             y += 1
-        _safe_add(stdscr, height - 4, 3, f"Ayah {position + 1} of {len(verses)}", curses.A_DIM)
+        _safe_add(stdscr, height - 4, 3, f"Ayah {position + 1} of {total}", curses.A_DIM)
         stdscr.refresh()
         key = stdscr.getch()
         if key in (curses.KEY_RIGHT, ord("n"), ord(" ")):
