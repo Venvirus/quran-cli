@@ -5,6 +5,7 @@ import io
 import os
 import sqlite3
 import tempfile
+from contextlib import closing
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -84,14 +85,14 @@ def _count(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> int:
     return int(conn.execute(sql, params).fetchone()[0])
 
 
-def install(database: str | Path, timeout: float = 45.0) -> dict[str, int | str]:
+def install(\n    database: str | Path, timeout: float = 45.0, *, accept_terms: bool = False\n) -> dict[str, int | str]:
     """Fetch, validate, and atomically install missing datasets into one DB."""
     database = Path(database).expanduser()
     initialize_database(database)
 
     with tempfile.TemporaryDirectory(prefix="quran-cli-setup-") as temp_dir:
         temp = Path(temp_dir)
-        with connect(database) as conn:
+        with closing(connect(database)) as conn:
             arabic_count = _count(conn, "SELECT COUNT(*) FROM verses")
             translation_count = _count(
                 conn,
@@ -126,12 +127,8 @@ def install(database: str | Path, timeout: float = 45.0) -> dict[str, int | str]
 
             translation_data = None
             if translation_count == 0:
-                if arabic_count == 0:
-                    print("Downloading the complete QuranEnc Chichewa translation...")
-                    translation_data = fetch_complete_dataset(timeout=timeout)
-                else:
-                    print("Downloading the complete QuranEnc Chichewa translation...")
-                    translation_data = fetch_complete_dataset(timeout=timeout)
+                print("Downloading the complete QuranEnc Chichewa translation...")
+                translation_data = fetch_complete_dataset(timeout=timeout)
             elif translation_count != 6236:
                 raise ValidationError(
                     f"Database contains {translation_count} Chichewa translation records; "
@@ -145,8 +142,6 @@ def install(database: str | Path, timeout: float = 45.0) -> dict[str, int | str]
                 hadith_source_path = _extract_sqlite(
                     archive_bytes, temp / "hadeethenc-en.sqlite"
                 )
-            elif hadith_count < 1:
-                raise ValidationError("HadeethEnc dataset is empty.")
 
             # All network downloads and source-format checks finish before writes.
             conn.execute("SAVEPOINT first_run_setup")
@@ -221,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.timeout <= 0:
         parser.error("--timeout must be greater than zero")
     try:
-        result = install(args.database, args.timeout)
+        result = install(args.database, args.timeout, accept_terms=args.accept_content_terms)
     except (DatabaseError, ValidationError, OSError, sqlite3.Error) as exc:
         print(f"First-run setup failed: {exc}", file=sys.stderr)
         return 1
