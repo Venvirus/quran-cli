@@ -33,7 +33,7 @@ The repository contains two complementary components:
 | Component | What it provides |
 | --- | --- |
 | **Original audio player** | A 72-entry Chichewa audio collection, playback controls, autoplay and `mpv` integration. |
-| **Offline reader** | A SQLite-backed data layer, Surah and verse reading, translation display and an initial Hadith import/read workflow. |
+| **Offline reader** | A SQLite-backed data layer, Surah and verse reading, translation display and Hadith collection browsing. |
 
 > [!IMPORTANT]
 > This project is under active development. On first run, the CLI downloads and validates the supported Quran, translation and Hadith datasets into a local SQLite database. Quran and Hadith content databases are **not** committed to this repository.
