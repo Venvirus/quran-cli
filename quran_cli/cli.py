@@ -125,14 +125,23 @@ def _format_latin_transliteration(
 
 
 def _format_translation_text(text: str, language: str) -> str:
-    # Keep source wording untouched; only style the displayed terminal text.
-    color = "\033[38;5;117m" if language == "nya" else "\033[97m"
-    return _paint(text, color)
+    # Keep source wording untouched; use blue for the translation layer.
+    return _paint(text, "\033[38;5;117m")
 
 
 def _format_transliteration_text(text: str) -> str:
-    """Render transliteration in green to distinguish it from translation."""
-    return _paint(text, "\033[38;5;78m")
+    """Render transliteration in the terminal's normal white foreground."""
+    return _paint(text, "\033[97m")
+
+
+def _print_reading_legend(language: str) -> None:
+    """Explain the two reading colors once per command, not per verse."""
+    translation = "Chichewa" if language == "nya" else f"Translation ({language})"
+    print(
+        f"{_paint('WHITE', '\033[97m', bold=True)}  Transliteration"
+        f"    {_paint('BLUE', '\033[38;5;117m', bold=True)}  {translation}"
+    )
+    print()
 
 
 def _translation(conn, surah: int, ayah: int, language: str):
@@ -188,12 +197,9 @@ def _print_translation_header(editions) -> None:
 
 def _print_verse(conn, surah: int, ayah: int, text: str, language: str = "nya") -> None:
     print(_paint(f"  {surah}:{ayah}", "\033[38;5;117m", bold=True))
-    print(_paint("Transliteration:", "\033[38;5;78m", bold=True))
     print(_format_transliteration_text(
         _format_latin_transliteration(text, f"{surah}:{ayah}")
     ))
-    translation_label = "Chichewa:" if language == "nya" else f"Translation ({language}):"
-    print(_paint(translation_label, "\033[38;5;117m", bold=True))
     translations = _translation(conn, surah, ayah, language)
     if not translations:
         label = "Chichewa" if language == "nya" else language
@@ -327,6 +333,7 @@ def command_read(args) -> int:
             print()
         language = args.language or "nya"
         _print_translation_header(_translation_editions(conn, language))
+        _print_reading_legend(language)
         _print_verse(conn, surah, ayah, text, language)
 
     print("Quran data provided by Quran Foundation.")
@@ -372,6 +379,7 @@ def command_surah_read(args) -> int:
         print()
         language = args.language or "nya"
         _print_translation_header(_translation_editions(conn, language))
+        _print_reading_legend(language)
         for key in keys:
             _, ayah_text = key["verse_key"].split(":", 1)
             ayah = int(ayah_text)
