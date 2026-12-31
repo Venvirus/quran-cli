@@ -159,7 +159,6 @@ def command_surah_list(args) -> int:
             SELECT
                 s.surah_number,
                 s.name_english,
-                s.name_arabic,
                 s.revelation_place,
                 s.ayah_count,
                 COUNT(v.id) AS imported_ayahs
@@ -304,7 +303,8 @@ def command_search(args) -> int:
             )
             GROUP BY verse_key
             HAVING instr(lower(group_concat(text, ' ')), ?) > 0
-            ORDER BY verse_key
+            ORDER BY CAST(substr(verse_key, 1, instr(verse_key, ':') - 1) AS INTEGER),
+                     CAST(substr(verse_key, instr(verse_key, ':') + 1) AS INTEGER)
             LIMIT ?
             """,
             (query, args.limit),
@@ -401,7 +401,6 @@ def command_hadith_read(args) -> int:
                 he.source_url,
                 he.title,
                 he.explanation,
-                he.arabic_text,
                 he.source_attribution,
                 hc.name AS collection_name,
                 hc.source_name
@@ -669,7 +668,7 @@ def build_parser() -> argparse.ArgumentParser:
     search_parser = commands.add_parser(
         "search", aliases=["f"], help="search cached English-style Latin transliteration"
     )
-    search_parser.add_argument("query", help="Arabic text or Latin transliteration, e.g. Allah or Ar-Rahman")
+    search_parser.add_argument("query", help="English-style Latin transliteration, e.g. Allah or Ar-Rahman")
     search_parser.add_argument("--limit", type=int, default=20)
     search_parser.set_defaults(handler=command_search)
 
