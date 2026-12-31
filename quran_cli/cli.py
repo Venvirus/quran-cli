@@ -662,6 +662,53 @@ def command_translation_search(args) -> int:
 
 
 
+def command_audio_list(args) -> int:
+    from .audio import AudioError, list_audio
+    try:
+        return list_audio(args.provider)
+    except AudioError as exc:
+        print(f"Audio error: {exc}", file=sys.stderr)
+        return 1
+
+
+def command_audio_play(args) -> int:
+    from .audio import AudioError, play_chichewa, play_everyayah
+    match = REFERENCE_RE.fullmatch(args.reference)
+    if match:
+        surah, ayah = map(int, match.groups())
+    elif args.reference.isdigit():
+        surah, ayah = int(args.reference), None
+    else:
+        print("Invalid audio reference. Use SURAH or SURAH:AYAH.", file=sys.stderr)
+        return 2
+    if not 1 <= surah <= 114:
+        print("Surah must be between 1 and 114.", file=sys.stderr)
+        return 2
+    try:
+        if args.provider == "chichewa":
+            if ayah is not None:
+                raise AudioError("Chichewa recordings are complete-Surah tracks. Use SURAH without an Ayah.")
+            label = play_chichewa(surah)
+        else:
+            label = play_everyayah(surah, ayah, args.reciter)
+    except AudioError as exc:
+        print(f"Audio error: {exc}", file=sys.stderr)
+        return 1
+    print(f"Playing {label} [{args.provider}].")
+    return 0
+
+
+def command_audio_control(args) -> int:
+    from .audio import AudioError, playback_control
+    try:
+        playback_control(args.action)
+    except AudioError as exc:
+        print(f"Audio error: {exc}", file=sys.stderr)
+        return 1
+    print(f"Audio {args.action}.")
+    return 0
+
+
 def command_qf_sync(args) -> int:
     from .quran_foundation import sync_transliteration
     result = sync_transliteration(args.database, timeout=args.timeout)
@@ -738,6 +785,37 @@ def build_parser() -> argparse.ArgumentParser:
     )
     latin_read_parser.add_argument("reference")
     latin_read_parser.set_defaults(handler=command_transliteration_read)
+
+    audio_parser = commands.add_parser(
+        "audio", help="play Chichewa recordings and Quran recitations"
+    )
+    audio_commands = audio_parser.add_subparsers(dest="audio_action", required=True)
+    audio_list_parser = audio_commands.add_parser(
+        "reciters", aliases=["list"], help="list audio providers and reciters"
+    )
+    audio_list_parser.add_argument(
+        "--provider", choices=["all", "chichewa", "everyayah"], default="all"
+    )
+    audio_list_parser.set_defaults(handler=command_audio_list)
+
+    audio_play_parser = audio_commands.add_parser(
+        "play", help="play a Surah or Ayah, e.g. 1 or 2:255"
+    )
+    audio_play_parser.add_argument("reference")
+    audio_play_parser.add_argument(
+        "--provider", choices=["chichewa", "everyayah"], default="chichewa",
+        help="audio source (default: existing Chichewa recordings)"
+    )
+    audio_play_parser.add_argument(
+        "--reciter",
+        choices=["alafasy", "abdulbasit", "husary", "minshawi", "sudais", "shuraim"],
+        default="alafasy", help="EveryAyah reciter for --provider everyayah"
+    )
+    audio_play_parser.set_defaults(handler=command_audio_play)
+
+    for audio_action in ("pause", "resume", "stop"):
+        control_parser = audio_commands.add_parser(audio_action)
+        control_parser.set_defaults(handler=command_audio_control, action=audio_action)
 
     ui_parser = commands.add_parser(
         "ui", aliases=["tui"], help="open the interactive terminal reader"
