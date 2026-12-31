@@ -30,7 +30,7 @@ AUTH_URLS = {
     "prelive": "https://prelive-oauth2.quran.foundation",
     "production": "https://oauth2.quran.foundation",
 }
-SCOPE = "content.sync.read"
+SCOPE = "content.sync.read"\nAUDIO_SCOPE = "content.audio.read"
 
 
 class QuranFoundationError(DatabaseError):
@@ -78,7 +78,7 @@ def _get_access_token(
     ).decode("ascii")
     body = urllib.parse.urlencode({
         "grant_type": "client_credentials",
-        "scope": SCOPE,
+        "scope": scope,
     }).encode("ascii")
     payload = _request_json(
         auth_url,
@@ -114,6 +114,79 @@ def _api_get(
         headers={"x-client-id": client_id, "x-auth-token": token},
         timeout=timeout,
     )
+
+
+def _audio_credentials(timeout: float):
+    client_id = os.environ.get("QF_CLIENT_ID")
+    client_secret = os.environ.get("QF_CLIENT_SECRET")
+    environment = os.environ.get("QF_ENV", "production")
+    if not client_id or not client_secret:
+        raise QuranFoundationError(
+            "Set QF_CLIENT_ID and QF_CLIENT_SECRET to use Quran Foundation audio."
+        )
+    if environment not in BASE_URLS:
+        raise QuranFoundationError("QF_ENV must be 'production' or 'prelive'.")
+    base_url = BASE_URLS[environment]
+    token = _get_access_token(
+        client_id, client_secret, environment, timeout, scope=AUDIO_SCOPE
+    )
+    return client_id, base_url, token
+
+
+def fetch_audio_recitations(*, timeout: float = 30.0) -> list[dict[str, Any]]:
+    """Fetch ayah-by-ayah recitations using the dedicated audio read scope."""
+    client_id, base_url, token = _audio_credentials(timeout)
+    payload = _api_get(
+        base_url, "/api/v4/resources/recitations?language=en",
+        client_id, token, timeout,
+    )
+    rows = payload.get("recitations")
+    if not isinstance(rows, list):
+        raise QuranFoundationError(
+            "Quran Foundation recitation catalogue did not contain a recitations list."
+        )
+    return [row for row in rows if isinstance(row, dict) and isinstance(row.get("id"), int)]
+
+
+def fetch_recitation_audio(
+    recitation_id: int,
+    *,
+    verse_key: str | None = None,
+    chapter_number: int | None = None,
+    timeout: float = 30.0,
+) -> list[dict[str, Any]]:
+    """Fetch audio file URLs for one Ayah or a complete Surah."""
+    if (verse_key is None) == (chapter_number is None):
+        raise QuranFoundationError("Specify exactly one of verse_key or chapter_number.")
+    if not isinstance(recitation_id, int) or recitation_id < 1:
+        raise QuranFoundationError("Recitation ID must be a positive integer.")
+    if verse_key is not None and not __import__("re").fullmatch(r"\d{1,3}:\d{1,3}", verse_key):
+        raise QuranFoundationError("Invalid verse key; use SURAH:AYAH.")
+    if chapter_number is not None and not 1 <= chapter_number <= 114:
+        raise QuranFoundationError("Chapter number must be between 1 and 114.")
+
+    client_id, base_url, token = _audio_credentials(timeout)
+    query = {"verse_key": verse_key} if verse_key is not None else {"chapter_number": chapter_number}
+    path = f"/api/v4/quran/recitations/{recitation_id}?" + urllib.parse.urlencode(query)
+    payload = _api_get(base_url, path, client_id, token, timeout)
+    files = payload.get("audio_files", payload.get("audioFiles"))
+    if not isinstance(files, list) or not files:
+        raise QuranFoundationError("Quran Foundation returned no audio files for that reference.")
+    normalized = []
+    for item in files:
+        if not isinstance(item, dict) or not isinstance(item.get("url"), str):
+            continue
+        url = item["url"]
+        if url.startswith("//"):
+            url = "https:" + url
+        elif url.startswith("/"):
+            url = "https://verses.quran.foundation" + url
+        elif not url.startswith(("https://", "http://")):
+            url = "https://verses.quran.foundation/" + url.lstrip("/")
+        normalized.append({**item, "url": url})
+    if not normalized:
+        raise QuranFoundationError("Quran Foundation audio response contained no valid URLs.")
+    return normalized
 
 
 def _ensure_tables(conn: sqlite3.Connection) -> None:
