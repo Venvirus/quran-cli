@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/offline-quran-database
+      - feature/v1.1.0-transliteration-search
   pull_request:
     branches:
       - main
