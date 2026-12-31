@@ -213,6 +213,17 @@ def install(
                     conn,
                     "SELECT COUNT(*) FROM hadith_entries he JOIN hadith_collections hc ON hc.id=he.collection_id WHERE hc.collection_key='hadeethenc-en'",
                 )
+                edition = conn.execute(
+                    """SELECT version FROM translation_editions
+                       WHERE language_code=? AND translator=? AND source_name=?""",
+                    (LANGUAGE_CODE, TRANSLATOR, SOURCE_NAME),
+                ).fetchone()
+                if edition is None or not edition["version"].strip():
+                    raise DatabaseError(
+                        "QuranEnc Chichewa version metadata is missing. "
+                        "The translation cannot be presented without its required version."
+                    )
+                chichewa_version = edition["version"].strip()
                 if (
                     integrity != "ok" or foreign_key_errors
                     or final_arabic != 6236 or final_translation != 6236
@@ -235,6 +246,7 @@ def install(
     return {
         "arabic": 6236,
         "chichewa": 6236,
+        "chichewa_version": chichewa_version,
         "hadith": final_hadith,
         "database": str(database.resolve()),
     }
