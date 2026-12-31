@@ -672,7 +672,7 @@ def command_audio_list(args) -> int:
 
 
 def command_audio_play(args) -> int:
-    from .audio import AudioError, play_chichewa, play_everyayah
+    from .audio import AudioError, play_chichewa, play_everyayah, play_quran_foundation
     match = REFERENCE_RE.fullmatch(args.reference)
     if match:
         surah, ayah = map(int, match.groups())
@@ -689,8 +689,10 @@ def command_audio_play(args) -> int:
             if ayah is not None:
                 raise AudioError("Chichewa recordings are complete-Surah tracks. Use SURAH without an Ayah.")
             label = play_chichewa(surah)
-        else:
+        elif args.provider == "everyayah":
             label = play_everyayah(surah, ayah, args.reciter)
+        else:
+            label = play_quran_foundation(surah, ayah, args.reciter)
     except AudioError as exc:
         print(f"Audio error: {exc}", file=sys.stderr)
         return 1
@@ -791,10 +793,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     audio_commands = audio_parser.add_subparsers(dest="audio_action", required=True)
     audio_list_parser = audio_commands.add_parser(
-        "reciters", aliases=["list"], help="list audio providers and reciters"
+        "reciters", aliases=["list", "providers"], help="list audio providers and reciters"
     )
     audio_list_parser.add_argument(
-        "--provider", choices=["all", "chichewa", "everyayah"], default="all"
+        "--provider", choices=["all", "chichewa", "everyayah", "qf"], default="all"
     )
     audio_list_parser.set_defaults(handler=command_audio_list)
 
@@ -803,13 +805,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     audio_play_parser.add_argument("reference")
     audio_play_parser.add_argument(
-        "--provider", choices=["chichewa", "everyayah"], default="chichewa",
+        "--provider", choices=["chichewa", "everyayah", "qf"], default="chichewa",
         help="audio source (default: existing Chichewa recordings)"
     )
     audio_play_parser.add_argument(
-        "--reciter",
-        choices=["alafasy", "abdulbasit", "husary", "minshawi", "sudais", "shuraim"],
-        default="alafasy", help="EveryAyah reciter for --provider everyayah"
+        "--reciter", default="alafasy",
+        help="EveryAyah reciter name, or numeric Quran Foundation recitation ID"
     )
     audio_play_parser.set_defaults(handler=command_audio_play)
 
