@@ -642,7 +642,7 @@ def command_transliteration_read(args) -> int:
         print("No cached transliteration for this Ayah. Run: quran-cli sync", file=sys.stderr)
         return 1
     print(f"{surah}:{ayah}")
-    print(_plain_latin_transliteration(text))
+    print(_format_latin_transliteration(text))
     print("\nQuran data provided by Quran Foundation.")
     return 0
 
