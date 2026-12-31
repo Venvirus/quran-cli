@@ -325,6 +325,17 @@ def initialize_database(database: str | Path = DEFAULT_DATABASE) -> Path | str:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS surahs (
+                surah_number INTEGER PRIMARY KEY CHECK (surah_number BETWEEN 1 AND 114),
+                name_arabic TEXT,
+                name_english TEXT,
+                revelation_place TEXT,
+                ayah_count INTEGER CHECK (ayah_count IS NULL OR ayah_count > 0)
+            )
+            """
+        )
         upsert_surahs(conn, SURAHS)
     return database if isinstance(database, str) else Path(database)
 
