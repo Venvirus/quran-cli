@@ -24,11 +24,37 @@ class DatabaseTests(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
-    def test_initialization_is_repeatable_and_seeds_114_surahs(self):
+    def test_initialization_is_repeatable_and_seeds_complete_surah_metadata(self):
         initialize_database(self.db_path)
         with open_database(self.db_path) as conn:
-            count = conn.execute("SELECT COUNT(*) FROM surahs").fetchone()[0]
-        self.assertEqual(count, 114)
+            rows = conn.execute("""
+                SELECT surah_number, name_english, name_arabic,
+                       revelation_place, ayah_count
+                FROM surahs
+                ORDER BY surah_number
+            """).fetchall()
+
+        self.assertEqual(len(rows), 114)
+        self.assertTrue(all(
+            row["name_english"] and row["name_arabic"]
+            and row["revelation_place"] and row["ayah_count"]
+            for row in rows
+        ))
+        self.assertEqual(sum(row["ayah_count"] for row in rows), 6236)
+        self.assertEqual(
+            (rows[0]["name_english"], rows[0]["name_arabic"],
+             rows[0]["revelation_place"], rows[0]["ayah_count"]),
+            ("Al-Faatiha", "الفاتحة", "Meccan", 7),
+        )
+        self.assertEqual(
+            (rows[2]["name_english"], rows[2]["name_arabic"]),
+            ("Aal-i-Imraan", "آل عمران"),
+        )
+        self.assertEqual(
+            (rows[-1]["name_english"], rows[-1]["name_arabic"],
+             rows[-1]["revelation_place"], rows[-1]["ayah_count"]),
+            ("An-Naas", "الناس", "Meccan", 6),
+        )
 
     def test_import_and_read_verse(self):
         with open_database(self.db_path) as conn:
