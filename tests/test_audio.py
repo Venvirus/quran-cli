@@ -136,3 +136,31 @@ def test_primary_chichewa_catalogue_matches_true_muslims_72_surah_coverage():
         for track in tracks
     )
     assert len({track["title"] for track in tracks}) == 72
+
+
+def test_mpv_request_uses_newline_framing_and_returns_data(tmp_path, monkeypatch):
+    import io
+
+    class FakeSocket:
+        def __init__(self, *args):
+            self.sent = b""
+
+        def settimeout(self, timeout):
+            pass
+
+        def connect(self, path):
+            assert path == str(tmp_path / "mpv-audio.sock")
+
+        def sendall(self, payload):
+            self.sent = payload
+            assert payload.endswith(b"\\n")
+
+        def makefile(self, mode, encoding=None):
+            return io.StringIO('{"request_id":1,"error":"success","data":42}\\n')
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(audio, "_runtime_dir", lambda: tmp_path)
+    monkeypatch.setattr(audio.socket, "socket", FakeSocket)
+    assert audio._mpv_request(["get_property", "volume"]) == 42
