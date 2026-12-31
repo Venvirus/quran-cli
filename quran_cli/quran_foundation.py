@@ -30,7 +30,8 @@ AUTH_URLS = {
     "prelive": "https://prelive-oauth2.quran.foundation",
     "production": "https://oauth2.quran.foundation",
 }
-SCOPE = "content.sync.read"\nAUDIO_SCOPE = "content.audio.read"
+SCOPE = "content.sync.read"
+AUDIO_SCOPE = "content.audio.read"
 
 
 class QuranFoundationError(DatabaseError):
