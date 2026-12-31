@@ -140,7 +140,7 @@ def _print_translation_header(editions) -> None:
                 f"version {version}. Source: QuranEnc.com"
             )
         else:
-            print(f"  {label} — {edition['translator']} / {edition['source_name']}")
+            print(f"  {label}: {edition['translator']} / {edition['source_name']}")
     print()
 
 
@@ -214,7 +214,7 @@ def command_surah_list(args) -> int:
             """
         ).fetchall()
 
-    print("\nQURAN — SURAHS")
+    print("\nQURAN: SURAHS")
     print("=" * 78)
     print(
         f"{'NO.':<5} {'SURAH NAME':<24} "
@@ -540,7 +540,7 @@ def command_translation_search(args) -> int:
     print("Translation editions:")
     for language, translator, source in editions:
         label = "Chichewa (nya)" if language == "nya" else language
-        print(f"  {label} — {translator} / {source}")
+        print(f"  {label}: {translator} / {source}")
     print()
 
     for row in rows:
