@@ -1,6 +1,6 @@
 """Audio playback for the original Chichewa collection and EveryAyah recitations."""
 from __future__ import annotations
-import json, os, shutil, socket, subprocess, time
+import json, os, shutil, socket, subprocess, sys, time
 from pathlib import Path
 
 SURAH_AYAH_COUNTS = (
@@ -21,7 +21,7 @@ def _catalogue_path():
     configured=os.environ.get("QURAN_CLI_AUDIO_CATALOG")
     candidates=[Path(configured).expanduser() if configured else None,
       Path(__file__).resolve().parent.parent/"quran.json",Path.cwd()/"quran.json",
-      Path.home()/"quran-cli"/"quran.json"]
+      Path.home()/"quran-cli"/"quran.json", Path(sys.prefix)/"share"/"quran-cli"/"quran.json"]
     for path in candidates:
         if path and path.is_file(): return path
     raise AudioError("Chichewa audio catalogue quran.json was not found. Set QURAN_CLI_AUDIO_CATALOG.")
