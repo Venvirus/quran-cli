@@ -506,7 +506,7 @@ def command_translation_search(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="quran",
+        prog="quran-cli",
         description="Offline Quran reader for Linux and Termux.",
     )
     parser.add_argument(
