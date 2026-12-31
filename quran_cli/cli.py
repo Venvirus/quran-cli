@@ -167,32 +167,42 @@ def command_init(args) -> int:
 
 def command_surah_list(args) -> int:
     with open_database(args.database) as conn:
-        rows = conn.execute(
+        has_transliteration_cache = conn.execute(
             """
-            SELECT
-                s.surah_number,
-                s.name_english,
-                s.revelation_place,
-                s.ayah_count,
-                COALESCE(qf.imported_ayahs, 0) AS imported_ayahs
-            FROM surahs s
-            LEFT JOIN (
+            SELECT 1 FROM sqlite_master
+            WHERE type='table' AND name='qf_transliteration_words'
+            """
+        ).fetchone()
+        if has_transliteration_cache:
+            rows = conn.execute(
+                """
                 SELECT
-                    CAST(substr(verse_key, 1, instr(verse_key, ':') - 1) AS INTEGER) AS surah_number,
-                    COUNT(DISTINCT verse_key) AS imported_ayahs
-                FROM qf_transliteration_words
-                WHERE verse_key IS NOT NULL AND char_type_name='word'
-                GROUP BY surah_number
-            ) qf ON qf.surah_number = s.surah_number
-            GROUP BY
-                s.surah_number,
-                s.name_english,
-                s.revelation_place,
-                s.ayah_count,
-                qf.imported_ayahs
-            ORDER BY s.surah_number
-            """
-        ).fetchall()
+                    s.surah_number,
+                    s.name_english,
+                    s.revelation_place,
+                    s.ayah_count,
+                    COALESCE(qf.imported_ayahs, 0) AS imported_ayahs
+                FROM surahs s
+                LEFT JOIN (
+                    SELECT
+                        CAST(substr(verse_key, 1, instr(verse_key, ':') - 1) AS INTEGER) AS surah_number,
+                        COUNT(DISTINCT verse_key) AS imported_ayahs
+                    FROM qf_transliteration_words
+                    WHERE verse_key IS NOT NULL AND char_type_name='word'
+                    GROUP BY surah_number
+                ) qf ON qf.surah_number = s.surah_number
+                ORDER BY s.surah_number
+                """
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT surah_number, name_english, revelation_place,
+                       ayah_count, 0 AS imported_ayahs
+                FROM surahs
+                ORDER BY surah_number
+                """
+            ).fetchall()
 
     print("\nQURAN: SURAHS")
     print("=" * 78)
