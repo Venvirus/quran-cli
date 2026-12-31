@@ -5,6 +5,7 @@ import argparse
 import os
 import re
 import sys
+from pathlib import Path
 
 from .database import (
     DatabaseError,
@@ -17,6 +18,20 @@ from .database import (
 )
 
 REFERENCE_RE = re.compile(r"^(\d{1,3}):(\d{1,3})$")
+
+
+def default_database_path() -> str:
+    """Use the user's data directory, while preserving an existing legacy DB."""
+    configured = os.environ.get("QURAN_CLI_DATABASE")
+    if configured:
+        return str(Path(configured).expanduser())
+    legacy = Path("data") / "quran.db"
+    if legacy.is_file():
+        return str(legacy)
+    data_home = Path(
+        os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local" / "share"))
+    ).expanduser()
+    return str(data_home / "quran-cli" / "quran.db")
 
 
 def _supports_color() -> bool:
@@ -466,8 +481,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--database",
-        default="data/quran.db",
-        help="SQLite database path (default: data/quran.db)",
+        default=default_database_path(),
+        help="SQLite database path (default: user data directory)",
     )
 
     commands = parser.add_subparsers(dest="command", required=True)
