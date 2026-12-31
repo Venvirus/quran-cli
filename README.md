@@ -154,9 +154,9 @@ quran-cli ls
 | Task | Command |
 | --- | --- |
 | List Surahs | `quran-cli ls` |
-| Read a verse | `quran-cli read 1:1` |
-| Read a Surah | `quran-cli s 1` |
-| Read with Chichewa translation | `quran-cli read 1:1 --language nya` |
+| Read a verse with transliteration and Chichewa | `quran-cli read 1:1` |
+| Read a Surah with transliteration and Chichewa | `quran-cli s 1` |
+| Select another imported translation (default is Chichewa) | `quran-cli read 1:1 --language <code>` |
 | List translations | `quran-cli tl` |
 | Search translation text | `quran-cli ts "mercy" --language nya` |
 | Search Arabic text | `quran-cli search "الحمد"` |
@@ -172,7 +172,7 @@ python -m quran_cli --database /path/to/quran.db surah list
 
 More detail: [Reader CLI guide](docs/reader-cli.md).
 
-Chichewa translation output includes the translator, QuranEnc source and edition version. Arabic terminal output is shaped and reordered for right-to-left display; non-interactive or non-UTF-8 output omits Arabic by default. Set `QURAN_CLI_ARABIC=off` to suppress Arabic or `QURAN_CLI_ARABIC=on` to force it in a compatible UTF-8 terminal.
+The reader displays two text layers by default: Quran Foundation Latin transliteration and the QuranEnc Chichewa translation. It does not display Arabic script. The Chichewa edition attribution and Quran Foundation transliteration attribution are printed once per reading command.
 
 ## 📦 Data import
 
