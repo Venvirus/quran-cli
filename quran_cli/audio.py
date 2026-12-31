@@ -63,6 +63,26 @@ def _runtime_dir():
 
     raise AudioError("Could not create a writable audio runtime directory. " + "; ".join(errors))
 
+def _mpv_request(command):
+    """Send an mpv IPC command and return its JSON data field."""
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    client.settimeout(0.5)
+    try:
+        client.connect(str(_runtime_dir() / "mpv-audio.sock"))
+        client.sendall((json.dumps({"command": command, "request_id": 1}) + "\\n").encode())
+        response = client.makefile("r", encoding="utf-8").readline()
+        if not response:
+            return None
+        payload = json.loads(response)
+        if payload.get("error") != "success":
+            return None
+        return payload.get("data")
+    except (OSError, ValueError, json.JSONDecodeError):
+        return None
+    finally:
+        client.close()
+
+
 def _send_mpv(command):
     client=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); client.settimeout(1)
     try:
