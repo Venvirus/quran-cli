@@ -114,7 +114,7 @@ def play_quran_foundation(surah, ayah, recitation_id):
         return f"Surah {surah}, Ayah {ayah}"
     playlist = _runtime_dir() / f"qf-surah-{surah:03d}-{recitation_id}.m3u"
     playlist.write_text(
-        "#EXTM3U\\n" + "\\n".join(item["url"] for item in files) + "\\n",
+        "#EXTM3U\n" + "\n".join(item["url"] for item in files) + "\n",
         encoding="utf-8",
     )
     _play_source(str(playlist))
