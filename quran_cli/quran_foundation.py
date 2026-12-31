@@ -209,7 +209,76 @@ def _ensure_tables(conn: sqlite3.Connection) -> None:
             sync_token TEXT,
             last_successful_sync TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS qf_transliteration_ayahs (
+            verse_key TEXT PRIMARY KEY,
+            text TEXT NOT NULL
+        );
+        CREATE VIRTUAL TABLE IF NOT EXISTS qf_transliteration_fts USING fts5(
+            verse_key UNINDEXED,
+            text,
+            tokenize='unicode61 remove_diacritics 2'
+        );
     """)
+    indexed = conn.execute(
+        "SELECT COUNT(*) FROM qf_transliteration_ayahs"
+    ).fetchone()[0]
+    words = conn.execute(
+        "SELECT COUNT(DISTINCT verse_key) FROM qf_transliteration_words "
+        "WHERE verse_key IS NOT NULL AND char_type_name='word'"
+    ).fetchone()[0]
+    if indexed != words:
+        _refresh_ayah_search_index(conn)
+
+
+def _refresh_ayah_search_index(conn: sqlite3.Connection) -> None:
+    """Build one searchable Latin transliteration row per Ayah."""
+    conn.execute("DELETE FROM qf_transliteration_ayahs")
+    conn.execute("""
+        INSERT INTO qf_transliteration_ayahs(verse_key, text)
+        SELECT verse_key, group_concat(text, ' ')
+        FROM (
+            SELECT verse_key, text
+            FROM qf_transliteration_words
+            WHERE verse_key IS NOT NULL AND char_type_name='word'
+            ORDER BY
+                CAST(substr(verse_key, 1, instr(verse_key, ':') - 1) AS INTEGER),
+                CAST(substr(verse_key, instr(verse_key, ':') + 1) AS INTEGER),
+                position, id
+        )
+        GROUP BY verse_key
+    """)
+    conn.execute("INSERT INTO qf_transliteration_fts(qf_transliteration_fts) VALUES ('rebuild')")
+
+
+def search_transliteration(
+    conn: sqlite3.Connection, query: str, limit: int = 20
+) -> list[sqlite3.Row]:
+    """Search cached provider transliteration with indexed Latin-token matching."""
+    import re
+    import unicodedata
+
+    if not isinstance(query, str) or not query.strip():
+        return []
+    if not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise QuranFoundationError("Search limit must be between 1 and 500.")
+    normalized = unicodedata.normalize("NFKD", query.casefold())
+    normalized = normalized.encode("ascii", "ignore").decode("ascii")
+    tokens = re.findall(r"[a-z0-9]+", normalized)
+    if not tokens:
+        raise QuranFoundationError("Search query must contain Latin letters or digits.")
+    phrase = '"' + " ".join(tokens).replace('"', '""') + '"*'
+    try:
+        return conn.execute("""
+            SELECT verse_key, text
+            FROM qf_transliteration_fts
+            WHERE qf_transliteration_fts MATCH ?
+            ORDER BY rank
+            LIMIT ?
+        """, (phrase, limit)).fetchall()
+    except sqlite3.OperationalError as exc:
+        raise QuranFoundationError(
+            "Transliteration search query could not be parsed. Try a simpler phrase."
+        ) from exc
 
 
 def _validate_record(record: dict[str, Any]) -> tuple:
@@ -377,6 +446,7 @@ def sync_transliteration(
         else:
             for mutation in mutations:
                 _apply_mutation(conn, mutation)
+        _refresh_ayah_search_index(conn)
         if environment == "production":
             covered_ayahs = conn.execute("""
                 SELECT COUNT(DISTINCT verse_key)
