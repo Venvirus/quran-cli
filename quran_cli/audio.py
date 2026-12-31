@@ -42,8 +42,26 @@ def reciter_choices():
     return [(key,value[0]) for key,value in EVERYAYAH_RECITERS.items()]
 
 def _runtime_dir():
-    base=Path(os.environ.get("XDG_RUNTIME_DIR",Path.home()/".cache")).expanduser()
-    path=base/"quran-cli"; path.mkdir(parents=True,exist_ok=True); return path
+    # WSL installations may expose XDG_RUNTIME_DIR=/run/user/<uid> even
+    # when that directory is absent or inaccessible. Fall back to a
+    # per-user cache directory rather than failing audio playback.
+    candidates = []
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        candidates.append(Path(runtime).expanduser() / "quran-cli")
+    candidates.append(Path.home() / ".cache" / "quran-cli")
+
+    errors = []
+    for path in candidates:
+        try:
+            path.mkdir(parents=True, exist_ok=True, mode=0o700)
+            if not path.is_dir() or not os.access(path, os.W_OK | os.X_OK):
+                raise PermissionError(f"Runtime directory is not writable: {path}")
+            return path
+        except OSError as exc:
+            errors.append(f"{path}: {exc}")
+
+    raise AudioError("Could not create a writable audio runtime directory. " + "; ".join(errors))
 
 def _send_mpv(command):
     client=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); client.settimeout(1)
