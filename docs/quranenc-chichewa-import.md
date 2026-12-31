@@ -1,7 +1,7 @@
 # QuranEnc Chichewa import
 
 The project includes a dedicated adapter for the QuranEnc edition
-**Chichewa Translation — Khalid Ibrahim Batyala**, translation key
+**Chichewa Translation: Khalid Ibrahim Batyala**, translation key
 `chichewa_betala`, language code `nya`.
 
 Source edition: <https://quranenc.com/en/browse/chichewa_betala>
