@@ -557,6 +557,39 @@ def command_translation_search(args) -> int:
     return 0
 
 
+
+def command_qf_sync(args) -> int:
+    from .quran_foundation import sync_transliteration
+    result = sync_transliteration(args.database, timeout=args.timeout)
+    action = "initial download" if result["bootstrapped"] else "incremental update"
+    print(f"Quran Foundation transliteration {action} complete.")
+    print(f"Cached word records: {result['records']:,}")
+    print(f"Sync pages: {result['pages']}")
+    print(f"Last successful sync: {result['last_successful_sync']}")
+    print(result["attribution"])
+    return 0
+
+
+def command_transliteration_read(args) -> int:
+    match = REFERENCE_RE.fullmatch(args.reference)
+    if not match:
+        print("Invalid reference. Use SURAH:AYAH, e.g. 1:1.", file=sys.stderr)
+        return 2
+    surah, ayah = map(int, match.groups())
+    if not 1 <= surah <= 114 or not 1 <= ayah <= 286:
+        print("Surah or Ayah number is outside the valid range.", file=sys.stderr)
+        return 2
+    from .quran_foundation import get_verse_transliteration
+    with open_database(args.database) as conn:
+        text = get_verse_transliteration(conn, surah, ayah)
+    if text is None:
+        print("No cached transliteration for this Ayah. Run: quran-cli sync", file=sys.stderr)
+        return 1
+    print(f"{surah}:{ayah}")
+    print(text)
+    print("\\nQuran data provided by Quran Foundation.")
+    return 0
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="quran-cli",
@@ -583,6 +616,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="confirm acceptance of provider terms without an interactive prompt",
     )
     setup_parser.set_defaults(handler=command_setup)
+
+    sync_parser = commands.add_parser(
+        "sync", help="sync English transliteration from Quran Foundation"
+    )
+    sync_parser.add_argument("--timeout", type=float, default=30.0)
+    sync_parser.set_defaults(handler=command_qf_sync)
+
+    latin_parser = commands.add_parser(
+        "transliteration", help="read cached English-style Latin transliteration"
+    )
+    latin_commands = latin_parser.add_subparsers(
+        dest="transliteration_action", required=True
+    )
+    latin_read_parser = latin_commands.add_parser(
+        "read", help="read one transliterated Ayah, e.g. 1:1"
+    )
+    latin_read_parser.add_argument("reference")
+    latin_read_parser.set_defaults(handler=command_transliteration_read)
 
     init_parser = commands.add_parser(
         "init", help="initialize the local database"

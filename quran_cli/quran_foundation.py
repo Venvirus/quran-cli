@@ -1,0 +1,322 @@
+"""Quran Foundation Content Sync client for English word transliteration.
+
+Only the approved Content Sync resource is cached locally. Raw provider data
+must never be committed to this repository or distributed as a bundled file.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import sqlite3
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+RESOURCE_FILTER = "word_by_word_transliterations:60"
+RESOURCE_GROUP = "word_by_word_transliterations"
+RESOURCE_ID = 60
+ATTRIBUTION = "Quran data provided by Quran Foundation."
+BASE_URLS = {
+    "prelive": "https://apis-prelive.quran.foundation/content",
+    "production": "https://apis.quran.foundation/content",
+}
+AUTH_URLS = {
+    "prelive": "https://prelive-oauth2.quran.foundation",
+    "production": "https://oauth2.quran.foundation",
+}
+SCOPE = "content.sync.read"
+
+
+class QuranFoundationError(RuntimeError):
+    """Raised for authentication, API, or Content Sync contract errors."""
+
+
+def _request_json(
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+    data: bytes | None = None,
+    timeout: float = 30.0,
+) -> dict[str, Any]:
+    request = urllib.request.Request(
+        url,
+        data=data,
+        headers={"User-Agent": "quran-cli/1.1", "Accept": "application/json", **(headers or {})},
+        method="POST" if data is not None else "GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read()
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(2048).decode("utf-8", "replace")
+        raise QuranFoundationError(
+            f"Quran Foundation returned HTTP {exc.code}: {detail}"
+        ) from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise QuranFoundationError(f"Quran Foundation request failed: {exc}") from exc
+    try:
+        result = json.loads(payload)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise QuranFoundationError("Quran Foundation returned invalid JSON.") from exc
+    if not isinstance(result, dict):
+        raise QuranFoundationError("Quran Foundation returned an unexpected response.")
+    return result
+
+
+def _get_access_token(
+    client_id: str, client_secret: str, environment: str, timeout: float
+) -> str:
+    auth_url = AUTH_URLS[environment] + "/oauth2/token"
+    credentials = base64.b64encode(
+        f"{client_id}:{client_secret}".encode("utf-8")
+    ).decode("ascii")
+    body = urllib.parse.urlencode({
+        "grant_type": "client_credentials",
+        "scope": SCOPE,
+    }).encode("ascii")
+    payload = _request_json(
+        auth_url,
+        headers={
+            "Authorization": f"Basic {credentials}",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        data=body,
+        timeout=timeout,
+    )
+    token = payload.get("access_token")
+    if not isinstance(token, str) or not token:
+        raise QuranFoundationError("OAuth response did not contain an access_token.")
+    return token
+
+
+def _api_url(base_url: str, path: str) -> str:
+    """Resolve provider-returned relative API paths against the same environment."""
+    if path.startswith("https://"):
+        if not path.startswith(base_url.split("/content")[0]):
+            raise QuranFoundationError("Refusing a Content Sync URL outside the configured host.")
+        return path
+    if path.startswith("/api/"):
+        return base_url + path
+    return base_url.rstrip("/") + "/" + path.lstrip("/")
+
+
+def _api_get(
+    base_url: str, path: str, client_id: str, token: str, timeout: float
+) -> dict[str, Any]:
+    return _request_json(
+        _api_url(base_url, path),
+        headers={"x-client-id": client_id, "x-auth-token": token},
+        timeout=timeout,
+    )
+
+
+def _ensure_tables(conn: sqlite3.Connection) -> None:
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS qf_transliteration_words (
+            id INTEGER PRIMARY KEY,
+            verse_key TEXT,
+            position INTEGER,
+            char_type_name TEXT,
+            text TEXT NOT NULL,
+            language_name TEXT NOT NULL,
+            payload TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_qf_transliteration_verse
+            ON qf_transliteration_words(verse_key, position);
+        CREATE TABLE IF NOT EXISTS qf_content_sync_state (
+            resource_filter TEXT PRIMARY KEY,
+            sync_token TEXT,
+            last_successful_sync TEXT NOT NULL
+        );
+    """)
+
+
+def _validate_record(record: dict[str, Any]) -> tuple:
+    text = record.get("text")
+    language = record.get("language_name")
+    if not isinstance(text, str) or not text.strip():
+        raise QuranFoundationError("A transliteration record has no text.")
+    if language != "english":
+        raise QuranFoundationError(
+            f"Expected English transliteration resource; received {language!r}."
+        )
+    verse_key = record.get("verse_key")
+    position = record.get("position")
+    if verse_key is not None and (
+        not isinstance(verse_key, str) or not __import__("re").fullmatch(r"\d{1,3}:\d{1,3}", verse_key)
+    ):
+        raise QuranFoundationError(f"Invalid verse key in transliteration record: {verse_key!r}")
+    if position is not None and (not isinstance(position, int) or position < 1):
+        raise QuranFoundationError("Invalid word position in transliteration record.")
+    return (
+        int(record["id"]), verse_key, position, record.get("char_type_name"),
+        text, language, json.dumps(record, ensure_ascii=False, separators=(",", ":")),
+    )
+
+
+def _replace_snapshot(conn: sqlite3.Connection, records: list[dict[str, Any]]) -> None:
+    rows = [_validate_record(row) for row in records]
+    conn.execute("DELETE FROM qf_transliteration_words")
+    conn.executemany("""
+        INSERT INTO qf_transliteration_words
+            (id, verse_key, position, char_type_name, text, language_name, payload)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, rows)
+
+
+def _apply_mutation(conn: sqlite3.Connection, mutation: dict[str, Any]) -> None:
+    kind = mutation.get("type")
+    group = mutation.get("resource_group")
+    resource_id = mutation.get("resource_id")
+    if group != RESOURCE_GROUP or int(resource_id or 0) != RESOURCE_ID:
+        return
+    if kind in {"RESOURCE_CREATE", "RESOURCE_INVALIDATE"}:
+        snapshot_url = mutation.get("snapshot_url")
+        if not snapshot_url:
+            raise QuranFoundationError(f"{kind} did not include snapshot_url.")
+        raise QuranFoundationError(
+            "Snapshot mutations must be fetched by the sync coordinator."
+        )
+    if kind == "RESOURCE_DELETE":
+        conn.execute("DELETE FROM qf_transliteration_words")
+    elif kind in {"ROW_CREATE", "ROW_UPDATE"}:
+        data = mutation.get("data")
+        if not isinstance(data, dict):
+            raise QuranFoundationError(f"{kind} did not include a complete row.")
+        row = _validate_record(data)
+        conn.execute("""
+            INSERT INTO qf_transliteration_words
+                (id, verse_key, position, char_type_name, text, language_name, payload)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                verse_key=excluded.verse_key, position=excluded.position,
+                char_type_name=excluded.char_type_name, text=excluded.text,
+                language_name=excluded.language_name, payload=excluded.payload
+        """, row)
+    elif kind == "ROW_DELETE":
+        key = mutation.get("record_key")
+        if key is not None:
+            conn.execute("DELETE FROM qf_transliteration_words WHERE id=?", (int(key),))
+
+
+def sync_transliteration(
+    database: str | Path,
+    *,
+    client_id: str | None = None,
+    client_secret: str | None = None,
+    environment: str | None = None,
+    timeout: float = 30.0,
+) -> dict[str, Any]:
+    """Bootstrap or incrementally sync approved English transliteration resource 60.
+
+    Sync token and rows are committed together. A failed page/snapshot leaves the
+    previous local cache and checkpoint intact.
+    """
+    client_id = client_id or os.environ.get("QF_CLIENT_ID")
+    client_secret = client_secret or os.environ.get("QF_CLIENT_SECRET")
+    environment = environment or os.environ.get("QF_ENV", "production")
+    if not client_id or not client_secret:
+        raise QuranFoundationError(
+            "Set QF_CLIENT_ID and QF_CLIENT_SECRET in your shell environment."
+        )
+    if environment not in BASE_URLS:
+        raise QuranFoundationError("QF_ENV must be 'prelive' or 'production'.")
+    if timeout <= 0:
+        raise QuranFoundationError("Timeout must be greater than zero.")
+
+    token = _get_access_token(client_id, client_secret, environment, timeout)
+    base_url = BASE_URLS[environment]
+    path = "/api/v4/resources/sync"
+    params = {"resources": RESOURCE_FILTER, "per_page": "100"}
+    conn = sqlite3.connect(str(database))
+    conn.row_factory = sqlite3.Row
+    try:
+        _ensure_tables(conn)
+        state = conn.execute(
+            "SELECT sync_token FROM qf_content_sync_state WHERE resource_filter=?",
+            (RESOURCE_FILTER,),
+        ).fetchone()
+        bootstrap = state is None or not state["sync_token"]
+        params["bootstrap"] = "true" if bootstrap else "false"
+        if not bootstrap:
+            params["sync_token"] = state["sync_token"]
+        query = urllib.parse.urlencode(params)
+        current_url = path + "?" + query
+        pages: list[dict[str, Any]] = []
+        while current_url:
+            page = _api_get(base_url, current_url, client_id, token, timeout)
+            pages.append(page)
+            current_url = page.get("next_page_url") if page.get("has_more") else None
+
+        # Fetch all full snapshots before mutating the local transaction.
+        snapshots: list[list[dict[str, Any]]] = []
+        mutations: list[dict[str, Any]] = []
+        next_sync_token = None
+        for page in pages:
+            sync_obj = page.get("sync", {})
+            mutations.extend(sync_obj.get("mutations", []))
+            if page.get("next_sync_token"):
+                next_sync_token = page["next_sync_token"]
+        for mutation in mutations:
+            if (
+                mutation.get("resource_group") == RESOURCE_GROUP
+                and int(mutation.get("resource_id") or 0) == RESOURCE_ID
+                and mutation.get("type") in {"RESOURCE_CREATE", "RESOURCE_INVALIDATE"}
+            ):
+                snapshot_url = mutation.get("snapshot_url")
+                if not snapshot_url:
+                    raise QuranFoundationError("Resource snapshot URL is missing.")
+                snapshot = _api_get(base_url, snapshot_url, client_id, token, timeout)
+                records = snapshot.get("records")
+                if not isinstance(records, list):
+                    raise QuranFoundationError("Snapshot did not contain a records array.")
+                snapshots.append(records)
+
+        conn.execute("BEGIN")
+        if snapshots:
+            _replace_snapshot(conn, snapshots[-1])
+        else:
+            for mutation in mutations:
+                _apply_mutation(conn, mutation)
+        if not next_sync_token:
+            raise QuranFoundationError("Final sync page did not provide next_sync_token.")
+        now = datetime.now(timezone.utc).isoformat()
+        conn.execute("""
+            INSERT INTO qf_content_sync_state(resource_filter, sync_token, last_successful_sync)
+            VALUES (?, ?, ?)
+            ON CONFLICT(resource_filter) DO UPDATE SET
+                sync_token=excluded.sync_token,
+                last_successful_sync=excluded.last_successful_sync
+        """, (RESOURCE_FILTER, next_sync_token, now))
+        conn.commit()
+        count = conn.execute("SELECT COUNT(*) FROM qf_transliteration_words").fetchone()[0]
+        return {
+            "records": count,
+            "pages": len(pages),
+            "bootstrapped": bootstrap,
+            "last_successful_sync": now,
+            "attribution": ATTRIBUTION,
+        }
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def get_verse_transliteration(
+    conn: sqlite3.Connection, surah_number: int, ayah_number: int
+) -> str | None:
+    """Return one reconstructed ayah, preserving provider word spelling and order."""
+    rows = conn.execute("""
+        SELECT text FROM qf_transliteration_words
+        WHERE verse_key=? AND char_type_name='word'
+        ORDER BY position, id
+    """, (f"{surah_number}:{ayah_number}",)).fetchall()
+    if not rows:
+        return None
+    return " ".join(row[0] for row in rows)
