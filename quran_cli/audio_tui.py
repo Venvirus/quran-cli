@@ -32,12 +32,13 @@ def _draw(stdscr, tracks, selected, state, message, bars, volume):
     put(1, 2, "QURAN CLI  /  AUDIO PLAYER", title_attr)
     put(2, 2, "Chichewa collection  •  TrueMuslims", curses.color_pair(1))
     put(4, 2, "LIBRARY", curses.A_BOLD)
-    list_height = max(3, height - 14)
-    for i, track in enumerate(tracks[:list_height]):
-        surah = track["title"].removeprefix("Surah ")
-        marker = "▶" if i == selected else " "
-        attr = curses.A_REVERSE | curses.A_BOLD if i == selected else curses.A_NORMAL
-        put(5 + i, 3, f"{marker}  {track['title']}", attr)
+    list_height = max(1, height - 14)
+    offset = max(0, min(selected - list_height // 2, len(tracks) - list_height))
+    for row, index in enumerate(range(offset, min(len(tracks), offset + list_height))):
+        track = tracks[index]
+        marker = "▶" if index == selected else " "
+        attr = curses.A_REVERSE | curses.A_BOLD if index == selected else curses.A_NORMAL
+        put(5 + row, 3, f"{marker}  {track['title']}", attr)
 
     panel_y = min(height - 8, 6 + list_height)
     put(panel_y, 2, "NOW PLAYING", curses.A_BOLD)
