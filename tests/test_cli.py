@@ -1,6 +1,12 @@
+import io
 import sqlite3
 
 import pytest
+
+from quran_cli import cli, import_quranenc_chichewa as quranenc
+from quran_cli.database import ValidationError
+
+_FORMAT_ARABIC_TEXT = cli._format_arabic_text
 
 from quran_cli.cli import main
 from quran_cli.database import import_verses, initialize_database, open_database
@@ -290,3 +296,58 @@ def test_translation_header_includes_exact_quranenc_version_line(tmp_path, capsy
         "Chichewa Translation - Khalid Ibrahim Batyala, "
         "version 1.0.0. Source: QuranEnc.com"
     ) in output
+
+
+
+def test_arabic_is_omitted_when_explicitly_disabled(monkeypatch):
+    monkeypatch.setenv("QURAN_CLI_ARABIC", "off")
+
+    assert _FORMAT_ARABIC_TEXT("بِسْمِ اللَّهِ") == "[Arabic omitted]"
+
+
+def test_arabic_is_omitted_for_noninteractive_auto_output(monkeypatch):
+    monkeypatch.setenv("QURAN_CLI_ARABIC", "auto")
+    monkeypatch.setattr(cli.sys, "stdout", io.StringIO())
+
+    assert _FORMAT_ARABIC_TEXT("بِسْمِ اللَّهِ") == "[Arabic omitted]"
+
+
+def test_arabic_is_shaped_when_forced(monkeypatch):
+    monkeypatch.setenv("QURAN_CLI_ARABIC", "on")
+    source = "بِسْمِ اللَّهِ"
+
+    displayed = _FORMAT_ARABIC_TEXT(source)
+
+    assert displayed != source
+    assert any("\uFE70" <= char <= "\uFEFF" for char in displayed)
+
+
+def test_quranenc_metadata_returns_provider_version(monkeypatch):
+    monkeypatch.setattr(
+        quranenc,
+        "_request_json",
+        lambda url, timeout: {
+            "translations": [{
+                "key": "chichewa_betala",
+                "version": "V1.0.0",
+                "last_update": 1649030400,
+                "title": "Chichewa Translation",
+            }]
+        },
+    )
+
+    metadata = quranenc.fetch_metadata()
+
+    assert metadata["version"] == "V1.0.0"
+    assert metadata["last_update"] == 1649030400
+
+
+def test_quranenc_metadata_rejects_missing_provider_version(monkeypatch):
+    monkeypatch.setattr(
+        quranenc,
+        "_request_json",
+        lambda url, timeout: {"translations": []},
+    )
+
+    with pytest.raises(ValidationError, match="version metadata"):
+        quranenc.fetch_metadata()
