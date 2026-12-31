@@ -260,6 +260,14 @@ quran-cli audio play 1 --provider everyayah --reciter alafasy
 quran-cli audio play 2:255 --provider everyayah --reciter husary
 ```
 
+Launch the visual terminal audio player:
+```bash
+quran-cli audio ui
+# alias: quran-cli audio player
+```
+
+The player provides a scrollable Chichewa track library, animated audio activity bars, playback status and progress, volume adjustment, and keyboard controls. Use the arrow keys to select tracks, `Enter` to play, `Space` to pause/resume, `n`/`p` for next/previous, `+`/`-` to adjust volume, `s` to stop and `q` to quit. The visual bars are an activity animation, not a measured audio waveform. The visual player currently browses the Chichewa catalogue; EveryAyah and Quran Foundation remain available through the existing `audio play` commands.
+
 Playback controls:
 ```bash
 quran-cli audio pause
