@@ -60,3 +60,20 @@ def test_audio_play_rejects_ayah_for_chichewa(capsys):
 def test_audio_play_rejects_bad_reference(capsys):
     assert main(["audio","play","not-a-reference"])==2
     assert "Invalid audio reference" in capsys.readouterr().err
+
+def test_runtime_dir_falls_back_when_xdg_runtime_is_inaccessible(tmp_path, monkeypatch):
+    runtime = tmp_path / "runtime"
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
+    monkeypatch.setenv("HOME", str(home))
+
+    original_mkdir = audio.Path.mkdir
+
+    def deny_xdg_runtime(self, *args, **kwargs):
+        if self == runtime / "quran-cli":
+            raise PermissionError("not accessible in WSL")
+        return original_mkdir(self, *args, **kwargs)
+
+    monkeypatch.setattr(audio.Path, "mkdir", deny_xdg_runtime)
+    assert audio._runtime_dir() == home / ".cache" / "quran-cli"
