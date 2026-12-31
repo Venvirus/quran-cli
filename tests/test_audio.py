@@ -117,3 +117,22 @@ def test_ensure_mpv_reports_early_process_exit(tmp_path, monkeypatch):
     with pytest.raises(audio.AudioError, match="exited during startup"):
         audio._ensure_mpv()
 
+
+
+def test_primary_chichewa_catalogue_matches_true_muslims_72_surah_coverage():
+    tracks = audio.load_chichewa_tracks()
+    surahs = {
+        int(track["title"].removeprefix("Surah "))
+        for track in tracks
+        if track["title"].startswith("Surah ")
+    }
+
+    assert len(tracks) == 72
+    assert surahs == set(range(1, 58)) | set(range(100, 115))
+    assert all(
+        track["url"].startswith(
+            "https://www.truemuslims.net/Quran/Chichewa/"
+        )
+        for track in tracks
+    )
+    assert len({track["title"] for track in tracks}) == 72
