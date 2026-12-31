@@ -51,3 +51,60 @@ def test_snapshot_validation_is_atomic_before_replace():
              "verse_key": "1:1", "position": 3, "char_type_name": "word"},
         ])
     assert get_verse_transliteration(conn, 1, 1) == "Bismi"
+
+
+
+def test_oauth_scope_defaults_to_existing_transliteration_scope(monkeypatch):
+    import urllib.parse
+    from quran_cli import quran_foundation as qf
+
+    captured = {}
+    def fake_request(url, **kwargs):
+        captured["body"] = urllib.parse.parse_qs(kwargs["data"].decode())
+        return {"access_token": "test-token"}
+
+    monkeypatch.setattr(qf, "_request_json", fake_request)
+    assert qf._get_access_token("id", "secret", "production", 5) == "test-token"
+    assert captured["body"]["scope"] == ["content.sync.read"]
+
+
+def test_oauth_can_request_separate_audio_scope(monkeypatch):
+    import urllib.parse
+    from quran_cli import quran_foundation as qf
+
+    captured = {}
+    def fake_request(url, **kwargs):
+        captured["body"] = urllib.parse.parse_qs(kwargs["data"].decode())
+        return {"access_token": "audio-token"}
+
+    monkeypatch.setattr(qf, "_request_json", fake_request)
+    qf._get_access_token(
+        "id", "secret", "production", 5, scope=qf.AUDIO_SCOPE
+    )
+    assert captured["body"]["scope"] == ["content.audio.read"]
+
+
+def test_qf_audio_url_resolves_relative_and_protocol_relative_paths(monkeypatch):
+    from quran_cli import quran_foundation as qf
+
+    monkeypatch.setattr(
+        qf, "_audio_credentials",
+        lambda timeout: ("client", qf.BASE_URLS["production"], "token"),
+    )
+    monkeypatch.setattr(
+        qf, "_api_get",
+        lambda *args: {"audio_files": [
+            {"verse_key": "1:1", "url": "/audio/001001.mp3"},
+            {"verse_key": "1:2", "url": "//cdn.example.org/001002.mp3"},
+        ]},
+    )
+    files = qf.fetch_recitation_audio(7, chapter_number=1)
+    assert files[0]["url"] == "https://verses.quran.foundation/audio/001001.mp3"
+    assert files[1]["url"] == "https://cdn.example.org/001002.mp3"
+
+
+def test_qf_audio_requires_exactly_one_reference():
+    from quran_cli.quran_foundation import QuranFoundationError, fetch_recitation_audio
+
+    with pytest.raises(QuranFoundationError, match="exactly one"):
+        fetch_recitation_audio(7)
