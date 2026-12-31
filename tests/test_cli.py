@@ -5,7 +5,7 @@ import pytest
 from quran_cli import import_quranenc_chichewa as quranenc
 from quran_cli.database import ValidationError
 
-from quran_cli.cli import main
+from quran_cli.cli import _format_latin_transliteration, main
 from quran_cli.database import import_verses, initialize_database, open_database
 
 
@@ -58,6 +58,23 @@ def test_read_verse_and_translation(tmp_path, capsys):
     assert "1:1" in output
     assert "Bismillaahir Rahmaanir Raheem" in output
     assert "Mawu akudalitseni" in output
+
+
+def test_fatiha_uses_connected_reading_style():
+    expected = {
+        "1:1": "Bismillaahir Rahmaanir Raheem",
+        "1:2": "Alhamdu lillaahi Rabbil 'aalameen",
+        "1:3": "Ar-Rahmaanir-Raheem",
+        "1:4": "Maaliki Yawmid-Deen",
+        "1:5": "Iyyaaka na'budu wa lyyaaka nasta'een",
+        "1:6": "Ihdinas-Siraatal-Mustaqeem",
+        "1:7": (
+            "Siraatal-lazeena an'amta 'alaihim ghayril-maghdoobi "
+            "'alaihim wa lad-daaalleen"
+        ),
+    }
+    for verse_key, rendered in expected.items():
+        assert _format_latin_transliteration("provider source words", verse_key) == rendered
 
 
 def test_read_missing_verse_reports_unavailable(tmp_path, capsys):
