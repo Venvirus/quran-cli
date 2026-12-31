@@ -48,7 +48,7 @@ The repository contains two complementary components:
       <ul>
         <li>114-Surah catalogue with Arabic and English names</li>
         <li>Read individual verses or an entire imported Surah</li>
-        <li>Arabic verse search with SQLite FTS5</li>
+        <li>Arabic and Latin-letter transliteration search with SQLite FTS5</li>
         <li>Imported-verse counts and availability checks</li>
       </ul>
     </td>
@@ -160,6 +160,7 @@ quran-cli ls
 | List translations | `quran-cli tl` |
 | Search translation text | `quran-cli ts "mercy" --language nya` |
 | Search Arabic text | `quran-cli search "الحمد"` |
+| Search using Latin transliteration | `quran-cli search "Allah"` or `quran-cli search "Ar-Rahman"` |
 | List Hadith collections | `quran-cli hadith list` |
 | Read Hadith reference 1 | `quran-cli hadith read 1` |
 
@@ -248,6 +249,7 @@ Audio playback uses `mpv`. The 72 audio entries are a partial collection, and au
 - [x] Translation JSON import format and validation
 - [x] Quran verse reader, Surah reader and Surah catalogue
 - [x] Arabic verse search using SQLite FTS5
+- [x] Common Latin-letter transliteration search using Arabic FTS5
 - [x] Strict Arabic dataset importer and provenance storage
 - [x] Tanzil Uthmani text-file importer and license provenance
 - [x] QuranEnc Chichewa importer and 6,236-reference validation
