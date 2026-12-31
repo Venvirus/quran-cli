@@ -146,6 +146,14 @@ List the Surahs:
 quran-cli ls
 ```
 
+Launch the interactive terminal interface:
+
+```bash
+quran-cli ui
+```
+
+Use the arrow keys or `j`/`k` to navigate menus, `Enter` to select, `n`/`p` (or left/right arrows) to move between Ayahs, and `b` to go back. Existing CLI commands remain available.
+
 > [!NOTE]
 > Internet access is required for the initial content download. Once setup completes, Quran reading, translation lookup and Hadith reading use the local database. Content datasets are not bundled in the Git repository.
 
