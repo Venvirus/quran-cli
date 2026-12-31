@@ -587,7 +587,7 @@ def command_transliteration_read(args) -> int:
         return 1
     print(f"{surah}:{ayah}")
     print(text)
-    print("\\nQuran data provided by Quran Foundation.")
+    print("\nQuran data provided by Quran Foundation.")
     return 0
 
 def build_parser() -> argparse.ArgumentParser:

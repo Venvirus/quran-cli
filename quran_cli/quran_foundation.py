@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .database import DatabaseError
+
 RESOURCE_FILTER = "word_by_word_transliterations:60"
 RESOURCE_GROUP = "word_by_word_transliterations"
 RESOURCE_ID = 60
@@ -31,7 +33,7 @@ AUTH_URLS = {
 SCOPE = "content.sync.read"
 
 
-class QuranFoundationError(RuntimeError):
+class QuranFoundationError(DatabaseError):
     """Raised for authentication, API, or Content Sync contract errors."""
 
 
