@@ -173,6 +173,13 @@ def sync_translation(translation_key, surah=None, db_path=DEFAULT_DB):
     db = connect_db(db_path)
     try:
         with db:
+            existing = db.execute(
+                "SELECT version FROM translations WHERE translation_key = ?",
+                (translation_key,),
+            ).fetchone()
+            # Never mix verses from different published translation versions.
+            if existing and existing[0] != metadata["version"]:
+                db.execute("DELETE FROM verses WHERE translation_key = ?", (translation_key,))
             db.execute(
                 """INSERT INTO translations
                    (translation_key, language_iso_code, title, version, last_update, synced_at)
