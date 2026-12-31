@@ -339,7 +339,13 @@ def command_search(args) -> int:
         matched = any(
             all(
                 index + offset < len(plain_words)
-                and plain_words[index + offset].startswith(query_word)
+                and (
+                    plain_words[index + offset].startswith(query_word)
+                    or (
+                        query_word == "allah"
+                        and plain_words[index + offset].startswith("llah")
+                    )
+                )
                 for offset, query_word in enumerate(query_words)
             )
             for index in range(len(plain_words))
