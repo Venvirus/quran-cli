@@ -35,13 +35,27 @@ def default_database_path() -> str:
 
 
 def _supports_color() -> bool:
-    return sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+    """Respect NO_COLOR and allow users to explicitly control ANSI styling."""
+    setting = os.environ.get("QURAN_CLI_COLOR", "auto").lower()
+    if setting in {"0", "never", "false", "off"} or os.environ.get("NO_COLOR"):
+        return False
+    if setting in {"1", "always", "true", "on"}:
+        return True
+    return sys.stdout.isatty()
+
+
+def _paint(text: str, color: str, *, bold: bool = False) -> str:
+    """Apply terminal styling only when color output is enabled."""
+    if not _supports_color():
+        return text
+    prefix = ("\\033[1m" if bold else "") + color
+    return f"{prefix}{text}\\033[0m"
 
 
 def _format_translation_text(text: str, language: str) -> str:
-    if language == "nya" and _supports_color():
-        return f"\033[32m{text}\033[0m"
-    return text
+    # Keep source wording untouched; only style the displayed terminal text.
+    color = "\\033[32m" if language == "nya" else "\\033[97m"
+    return _paint(text, color)
 
 
 def _translation(conn, surah: int, ayah: int, language: str):
@@ -88,13 +102,16 @@ def _print_translation_header(editions) -> None:
 
 def _print_verse(conn, row, language: str | None = None) -> None:
     surah, ayah = row["surah_number"], row["ayah_number"]
-    print(f"{surah}:{ayah}")
-    print(row["arabic_text"])
+    print(_paint(f"  {surah}:{ayah}", "\\033[38;5;117m", bold=True))
+    print(_paint(row["arabic_text"], "\\033[38;5;220m", bold=True))
 
     if language:
         translations = _translation(conn, surah, ayah, language)
         if not translations:
-            print(f"[No {language} translation imported for {surah}:{ayah}]")
+            print(_paint(
+                f"[No {language} translation imported for {surah}:{ayah}]",
+                "\\033[38;5;244m",
+            ))
         else:
             for item in translations:
                 print(_format_translation_text(item["text"], language))
@@ -375,35 +392,39 @@ def command_hadith_read(args) -> int:
 
     row = rows[0]
 
-    print(f"Hadith Reference: {row['hadith_reference']}")
-    print(f"Collection: {row['collection_name']}")
-    print(f"Language: {row['language_code']}")
+    print(_paint(f"\\nHADITH  {row['hadith_reference']}", "\\033[38;5;117m", bold=True))
+    print(_paint(f"{row['collection_name']}  ·  {row['language_code']}", "\\033[38;5;244m"))
 
     if row["title"]:
-        print(f"Title: {row['title']}")
+        print(_paint(f"\\n{row['title']}", "\\033[38;5;220m", bold=True))
 
     if row["narrator"]:
-        print(f"Narrator: {row['narrator']}")
+        print(_paint(f"NARRATOR  {row['narrator']}", "\\033[38;5;116m"))
 
     if row["arabic_text"]:
-        print(f"\nArabic:\n{row['arabic_text']}")
+        print(_paint("\\nARABIC", "\\033[38;5;220m", bold=True))
+        print(_paint(row["arabic_text"], "\\033[38;5;220m", bold=True))
 
-    print(f"\nHadith:\n{row['text']}")
+    print(_paint("\\nTRANSLATION", "\\033[38;5;117m", bold=True))
+    print(_paint(row["text"], "\\033[97m"))
 
     if row["grading"]:
-        print(f"\nGrading: {row['grading']}")
+        print(_paint(f"\\nGRADING  {row['grading']}", "\\033[38;5;114m", bold=True))
 
     if row["explanation"]:
-        print(f"\nExplanation:\n{row['explanation']}")
+        print(_paint("\\nEXPLANATION", "\\033[38;5;183m", bold=True))
+        print(_paint(row["explanation"], "\\033[38;5;252m"))
 
     if row["source_attribution"]:
-        print(f"\nAttribution: {row['source_attribution']}")
+        print(_paint(f"\\nATTRIBUTION  {row['source_attribution']}", "\\033[38;5;244m"))
 
     if row["source_name"]:
-        print(f"Source: {row['source_name']}")
+        print(_paint(f"SOURCE  {row['source_name']}", "\\033[38;5;244m"))
 
     if row["source_url"]:
-        print(f"Source URL: {row['source_url']}")
+        print(_paint(f"SOURCE URL  {row['source_url']}", "\\033[38;5;244m"))
+
+    return 0
 
     return 0
 
