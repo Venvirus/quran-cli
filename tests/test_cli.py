@@ -88,7 +88,13 @@ def test_search_accepts_latin_transliteration(tmp_path, capsys):
 
 
 def test_search_accepts_hyphenated_ar_rahman(tmp_path, capsys):
-    db = prepared_db(tmp_path)
+    db = tmp_path / "transliteration.db"
+    initialize_database(db)
+    with open_database(db) as conn:
+        import_verses(conn, [
+            {"surah_number": 1, "ayah_number": 1,
+             "arabic_text": "الرَّحْمَٰنِ"}
+        ])
     assert main(["--database", str(db), "search", "Ar-Rahman"]) == 0
     assert "1:1" in capsys.readouterr().out
 
