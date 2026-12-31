@@ -36,7 +36,7 @@ The repository contains two complementary components:
 | **Offline reader** | A SQLite-backed data layer, Surah and verse reading, translation display and an initial Hadith import/read workflow. |
 
 > [!IMPORTANT]
-> This project is under active development. The database and reader do not automatically download datasets yet. Users initialize the database and import verified source files themselves. Quran and Hadith content databases are **not** committed to this repository.
+> This project is under active development. On first run, the CLI downloads and validates the supported Quran, translation and Hadith datasets into a local SQLite database. Quran and Hadith content databases are **not** committed to this repository.
 
 ## ✨ Features
 
@@ -113,34 +113,54 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Initialize the local database:
+Install the CLI into the virtual environment:
 
 ```bash
-python -m quran_cli init
+python -m pip install -e .
+```
+
+Start the reader and complete the guided first-run setup:
+
+```bash
+quran-cli
+```
+
+The first run downloads and validates the Uthmani Arabic Quran from Tanzil, the Chichewa translation from QuranEnc, and the English Hadith dataset from HadeethEnc. You will be shown the content providers and asked to confirm that you have reviewed their applicable terms before any content is downloaded. The datasets are stored in your user data directory and are available offline after setup.
+
+To run setup explicitly later:
+
+```bash
+quran-cli setup
+```
+
+If you have already reviewed and accepted the applicable provider terms, you can confirm non-interactively:
+
+```bash
+quran-cli setup --accept-content-terms
 ```
 
 List the Surahs:
 
 ```bash
-python -m quran_cli surah list
+quran-cli ls
 ```
 
 > [!NOTE]
-> A new database contains Surah metadata slots, not Quran verse text. Import a verified Quran dataset before expecting verse-reading commands to return Quran text.
+> Internet access is required for the initial content download. Once setup completes, Quran reading, translation lookup and Hadith reading use the local database. Content datasets are not bundled in the Git repository.
 
 ## 🧭 Reader commands
 
 | Task | Command |
 | --- | --- |
-| List Surahs | `python -m quran_cli surah list` |
-| Read a verse | `python -m quran_cli read 1:1` |
-| Read a Surah | `python -m quran_cli surah read 1` |
-| Read with Chichewa translation | `python -m quran_cli read 1:1 --language nya` |
-| List translations | `python -m quran_cli translation list` |
-| Search translation text | `python -m quran_cli translation search "mercy" --language nya` |
-| Search Arabic text | `python -m quran_cli search "الحمد"` |
-| List Hadith collections | `python -m quran_cli hadith list` |
-| Read Hadith reference 1 | `python -m quran_cli hadith read 1` |
+| List Surahs | `quran-cli ls` |
+| Read a verse | `quran-cli read 1:1` |
+| Read a Surah | `quran-cli s 1` |
+| Read with Chichewa translation | `quran-cli read 1:1 --language nya` |
+| List translations | `quran-cli tl` |
+| Search translation text | `quran-cli ts "mercy" --language nya` |
+| Search Arabic text | `quran-cli search "الحمد"` |
+| List Hadith collections | `quran-cli hadith list` |
+| Read Hadith reference 1 | `quran-cli hadith read 1` |
 
 Use a custom database path by placing the global option before the command:
 
@@ -233,7 +253,7 @@ Audio playback uses `mpv`. The 72 audio entries are a partial collection, and au
 - [x] Hadith collection listing and reading by reference
 - [ ] Import a Tanzil source file and independently verify the resulting database
 - [ ] Hadith search and collection/language filters
-- [ ] Guided first-run download and database setup
+- [x] Guided first-run download and database setup
 - [ ] Audio-to-Surah mapping and reader/player integration
 - [ ] Translation edition selection when multiple translators are installed
 - [ ] Additional translations and Tafsir
