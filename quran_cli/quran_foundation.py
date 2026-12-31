@@ -70,7 +70,8 @@ def _request_json(
 
 
 def _get_access_token(
-    client_id: str, client_secret: str, environment: str, timeout: float
+    client_id: str, client_secret: str, environment: str, timeout: float,
+    scope: str = SCOPE,
 ) -> str:
     auth_url = AUTH_URLS[environment] + "/oauth2/token"
     credentials = base64.b64encode(
