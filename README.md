@@ -41,7 +41,7 @@ The project is designed around a simple principle: religious text and media must
 | Terminal interfaces | Interactive reader and visual audio player |
 
 > [!NOTE]
-> This repository is actively developed. The feature branch may contain functionality that is not yet part of a published release. The Quran and Hadith content databases are downloaded or imported separately and are not committed to this repository.
+> **Development status:** This repository is under active development on the `feature/v1.1.0-transliteration-search` branch. The current feature work includes the SQLite-backed Quran reader, translation and Hadith import workflows, Quran Foundation transliteration sync and indexed search, and audio playback through Chichewa, EveryAyah and Quran Foundation, including an interactive terminal audio player. These changes are still under development and should not be assumed to be part of the published `v1.0.0` release. Quran text, translation and Hadith content databases are obtained or imported separately and are not committed to this repository. The existing Chichewa audio catalogue is included; the MP3 recordings themselves are hosted externally and are not bundled.
 
 ## ✨ Features
 
