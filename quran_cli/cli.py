@@ -124,8 +124,13 @@ def _format_latin_transliteration(
 
 def _format_translation_text(text: str, language: str) -> str:
     # Keep source wording untouched; only style the displayed terminal text.
-    color = "\033[38;5;252m" if language == "nya" else "\033[97m"
+    color = "\033[38;5;117m" if language == "nya" else "\033[97m"
     return _paint(text, color)
+
+
+def _format_transliteration_text(text: str) -> str:
+    """Render transliteration in green to distinguish it from translation."""
+    return _paint(text, "\033[38;5;78m")
 
 
 def _translation(conn, surah: int, ayah: int, language: str):
@@ -182,7 +187,9 @@ def _print_translation_header(editions) -> None:
 def _print_verse(conn, surah: int, ayah: int, text: str, language: str = "nya") -> None:
     print(_paint(f"  {surah}:{ayah}", "\033[38;5;117m", bold=True))
     print(_paint("Transliteration:", "\033[38;5;78m", bold=True))
-    print(_format_latin_transliteration(text, f"{surah}:{ayah}"))
+    print(_format_transliteration_text(
+        _format_latin_transliteration(text, f"{surah}:{ayah}")
+    ))
     translation_label = "Chichewa:" if language == "nya" else f"Translation ({language}):"
     print(_paint(translation_label, "\033[38;5;117m", bold=True))
     translations = _translation(conn, surah, ayah, language)
