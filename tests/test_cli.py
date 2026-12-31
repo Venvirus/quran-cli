@@ -218,3 +218,40 @@ def test_hadith_read_displays_record_details(tmp_path, capsys):
     assert "Prayer is important." in output
     assert "حديث تجريبي" in output
     assert "HadeethEnc" in output
+
+
+
+def test_no_arguments_start_first_run_setup(monkeypatch, capsys):
+    from quran_cli import setup
+
+    def fake_install(database, timeout=45.0, *, accept_terms=False):
+        return {
+            "arabic": 6236,
+            "chichewa": 6236,
+            "hadith": 2328,
+            "database": "/tmp/quran-cli-test/quran.db",
+        }
+
+    monkeypatch.setattr(setup, "install", fake_install)
+
+    assert main([]) == 0
+
+    output = capsys.readouterr().out
+    assert "Starting first-run content setup" in output
+    assert "6,236/6,236" in output
+    assert "2,328" in output
+    assert "Tanzil Project" in output
+    assert "QuranEnc" in output
+    assert "HadeethEnc" in output
+
+
+def test_setup_handles_sqlite_errors(monkeypatch, capsys):
+    from quran_cli import setup
+
+    def fail_install(database, timeout=45.0, *, accept_terms=False):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(setup, "install", fail_install)
+
+    assert main(["setup"]) == 1
+    assert "database is locked" in capsys.readouterr().err
