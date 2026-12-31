@@ -53,6 +53,46 @@ def _paint(text: str, color: str, *, bold: bool = False) -> str:
     return f"{prefix}{text}\033[0m"
 
 
+def _format_arabic_text(text: str) -> str:
+    """Shape Arabic and apply RTL ordering for terminal display only.
+
+    The source text in SQLite is never modified. In auto mode, Arabic is
+    omitted from non-interactive or non-UTF-8 output rather than emitting
+    text that may be displayed incorrectly.
+    """
+    mode = os.environ.get("QURAN_CLI_ARABIC", "auto").strip().lower()
+    if mode in {"0", "off", "false", "never"}:
+        return "[Arabic text omitted by QURAN_CLI_ARABIC setting]"
+    if mode not in {"auto", "1", "on", "true", "always"}:
+        return "[Arabic text omitted: invalid QURAN_CLI_ARABIC setting]"
+
+    if mode == "auto":
+        encoding = (getattr(sys.stdout, "encoding", None) or "").lower()
+        if not sys.stdout.isatty() or encoding.replace("-", "") != "utf8":
+            return (
+                "[Arabic text omitted: terminal does not advertise interactive "
+                "UTF-8 output. Set QURAN_CLI_ARABIC=on to override.]"
+            )
+
+    try:
+        import arabic_reshaper
+        from bidi.algorithm import get_display
+    except ImportError:
+        return (
+            "[Arabic text omitted: install quran-cli with its Arabic rendering "
+            "dependencies to enable joined right-to-left text.]"
+        )
+
+    reshaper = arabic_reshaper.ArabicReshaper(
+        configuration={
+            "delete_harakat": False,
+            "shift_harakat_position": True,
+        }
+    )
+    shaped = reshaper.reshape(text)
+    return get_display(shaped, base_dir="R")
+
+
 def _format_translation_text(text: str, language: str) -> str:
     # Keep source wording untouched; only style the displayed terminal text.
     color = "\033[38;5;252m" if language == "nya" else "\033[97m"
@@ -74,10 +114,15 @@ def _translation(conn, surah: int, ayah: int, language: str):
 def _translation_editions(conn, language: str):
     return conn.execute(
         """
-        SELECT DISTINCT language_code, translator, source_name
-        FROM translations
-        WHERE language_code=?
-        ORDER BY source_name, translator
+        SELECT DISTINCT t.language_code, t.translator, t.source_name,
+               e.version
+        FROM translations AS t
+        LEFT JOIN translation_editions AS e
+          ON e.language_code=t.language_code
+         AND e.translator=t.translator
+         AND e.source_name=t.source_name
+        WHERE t.language_code=?
+        ORDER BY t.source_name, t.translator
         """,
         (language,),
     ).fetchall()
@@ -94,17 +139,21 @@ def _print_translation_header(editions) -> None:
             label = "Chichewa (nya)"
         else:
             label = language
-        print(
-            f"  {label} — {edition['translator']} / "
-            f"{edition['source_name']}"
-        )
+        if language == "nya" and edition["version"]:
+            version = edition["version"].removeprefix("V")
+            print(
+                f"  Chichewa Translation - {edition['translator']}, "
+                f"version {version}. Source: QuranEnc.com"
+            )
+        else:
+            print(f"  {label} — {edition['translator']} / {edition['source_name']}")
     print()
 
 
 def _print_verse(conn, row, language: str | None = None) -> None:
     surah, ayah = row["surah_number"], row["ayah_number"]
     print(_paint(f"  {surah}:{ayah}", "\033[38;5;117m", bold=True))
-    print(_paint(row["arabic_text"], "\033[38;5;78m", bold=True))
+    print(_paint(_format_arabic_text(row["arabic_text"]), "\033[38;5;78m", bold=True))
 
     if language:
         translations = _translation(conn, surah, ayah, language)
@@ -130,6 +179,7 @@ def command_setup(args) -> int:
     print("\nQuran CLI content setup completed.")
     print(f"Arabic Quran verses: {result['arabic']:,}/6,236 (Tanzil Uthmani)")
     print(f"Chichewa translation: {result['chichewa']:,}/6,236 (QuranEnc)")
+    print(f"Chichewa Translation - Khalid Ibrahim Batyala, version {result['chichewa_version'].removeprefix('V')}. Source: QuranEnc.com")
     print(f"HadeethEnc English Hadith records: {result['hadith']:,}")
     print(f"Local database: {result['database']}")
     print("Your content is now stored locally for offline reading.")
@@ -182,7 +232,7 @@ def command_surah_list(args) -> int:
     for row in rows:
         number = row["surah_number"]
         english = row["name_english"] or f"Surah {number}"
-        arabic = row["name_arabic"] or "-"
+        arabic = _format_arabic_text(row["name_arabic"]) if row["name_arabic"] else "-"
         place = row["revelation_place"] or "-"
         expected = row["ayah_count"]
         imported = row["imported_ayahs"]
@@ -231,7 +281,8 @@ def command_read(args) -> int:
         if surah_info:
             name = surah_info["name_english"] or f"Surah {surah}"
             arabic_name = surah_info["name_arabic"]
-            heading = f"{name} ({arabic_name})" if arabic_name else name
+            arabic_display = _format_arabic_text(arabic_name) if arabic_name else ""
+            heading = f"{name} ({arabic_display})" if arabic_display else name
             print(_paint(heading, "\033[38;5;220m", bold=True))
             print()
 
@@ -271,7 +322,8 @@ def command_surah_read(args) -> int:
         total = surah["ayah_count"] or len(rows)
 
         print()
-        heading = f"{name} ({arabic})" if arabic else name
+        arabic_display = _format_arabic_text(arabic) if arabic else ""
+        heading = f"{name} ({arabic_display})" if arabic_display else name
         print(_paint(heading, "\033[38;5;220m", bold=True))
         print(_paint(f"{place} • {total} Ayahs", "\033[38;5;244m"))
         print("=" * 48)
@@ -294,7 +346,7 @@ def command_search(args) -> int:
         for row in rows:
             print(
                 f"{row['surah_number']}:{row['ayah_number']}  "
-                f"{row['arabic_text']}"
+                f"{_format_arabic_text(row['arabic_text'])}"
             )
 
     if not rows:
@@ -414,7 +466,7 @@ def command_hadith_read(args) -> int:
 
     if row["arabic_text"]:
         print(_paint("\nARABIC", "\033[38;5;78m", bold=True))
-        print(_paint(row["arabic_text"], "\033[38;5;78m", bold=True))
+        print(_paint(_format_arabic_text(row["arabic_text"]), "\033[38;5;78m", bold=True))
 
     print(_paint("\nTRANSLATION", "\033[38;5;117m", bold=True))
     print(_paint(row["text"], "\033[97m"))
