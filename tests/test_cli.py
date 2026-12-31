@@ -241,6 +241,7 @@ def test_no_arguments_start_first_run_setup(monkeypatch, capsys):
     assert "6,236/6,236" in output
     assert "2,328" in output
     assert "Tanzil Project" in output
+    assert "Copyright (C) 2007-2021 Tanzil Project" in output
     assert "QuranEnc" in output
     assert "HadeethEnc" in output
 
