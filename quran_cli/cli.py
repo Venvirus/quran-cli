@@ -87,6 +87,19 @@ def _print_verse(conn, row, language: str | None = None) -> None:
     print()
 
 
+def command_setup(args) -> int:
+    from .setup import install
+
+    result = install(args.database, timeout=args.timeout)
+    print("\nQuran CLI content setup completed.")
+    print(f"Arabic Quran verses: {result['arabic']:,}/6,236 (Tanzil Uthmani)")
+    print(f"Chichewa translation: {result['chichewa']:,}/6,236 (QuranEnc)")
+    print(f"HadeethEnc English Hadith records: {result['hadith']:,}")
+    print(f"Local database: {result['database']}")
+    print("Your content is now stored locally for offline reading.")
+    return 0
+
+
 def command_init(args) -> int:
     path = initialize_database(args.database)
     print(f"Database initialized: {path}")
@@ -459,6 +472,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     commands = parser.add_subparsers(dest="command", required=True)
 
+    setup_parser = commands.add_parser(
+        "setup",
+        help="download and install the offline Quran and Hadith datasets",
+    )
+    setup_parser.add_argument(
+        "--timeout", type=float, default=45.0,
+        help="HTTP timeout in seconds per request (default: 45)",
+    )
+    setup_parser.set_defaults(handler=command_setup)
+
     init_parser = commands.add_parser(
         "init", help="initialize the local database"
     )
@@ -581,10 +604,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        argv = ["setup"]
     args = parser.parse_args(argv)
 
     try:
-        if args.command != "init":
+        if args.command not in {"init", "setup"}:
             initialize_database(args.database)
         return args.handler(args)
     except (DatabaseError, ValidationError, OSError) as exc:
