@@ -140,11 +140,7 @@ def list_audio(provider):
         print("EveryAyah reciters")
         for key, name in reciter_choices():
             print(f"  {key:<12} {name}")
-    if provider == "qf" or (
-        provider == "all"
-        and os.environ.get("QF_CLIENT_ID")
-        and os.environ.get("QF_CLIENT_SECRET")
-    ):
+    if provider == "qf":
         from .quran_foundation import fetch_audio_recitations
         try:
             recitations = fetch_audio_recitations()
@@ -156,5 +152,5 @@ def list_audio(provider):
             style = item.get("style") or "style not specified"
             print(f"  {item['id']:<5} {name} ({style})")
     elif provider == "all":
-        print("Quran Foundation reciters: set QF_CLIENT_ID and QF_CLIENT_SECRET, then use --provider qf.")
+        print("Quran Foundation: use --provider qf (requires API credentials and content.audio.read scope).")
     return 0
