@@ -170,6 +170,8 @@ python -m quran_cli --database /path/to/quran.db surah list
 
 More detail: [Reader CLI guide](docs/reader-cli.md).
 
+Chichewa translation output includes the translator, QuranEnc source and edition version. Arabic terminal output is shaped and reordered for right-to-left display; non-interactive or non-UTF-8 output omits Arabic by default. Set `QURAN_CLI_ARABIC=off` to suppress Arabic or `QURAN_CLI_ARABIC=on` to force it in a compatible UTF-8 terminal.
+
 ## 📦 Data import
 
 Quran and Hadith content files are obtained separately and stored locally. They are intentionally not bundled in Git.
