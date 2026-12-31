@@ -5,7 +5,8 @@
   <p><strong>Quran reading, translations, Hadith and audio, brought together in your terminal.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Python-3.x-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3" />
+    <img src="https://img.shields.io/badge/Version-1.0.0-0f766e?style=flat-square" alt="Version 1.0.0" />
+    <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10 and newer" />
     <img src="https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite" />
     <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Termux-2ea44f?style=flat-square" alt="Linux and Termux" />
     <img src="https://img.shields.io/badge/Status-Active%20Development-e0a12d?style=flat-square" alt="Active development" />
@@ -265,7 +266,8 @@ Audio playback uses `mpv`. The 72 audio entries are a partial collection, and au
 
 Religious text must come from verifiable sources. Preserve source text exactly as published and retain the required attribution and license information for each dataset.
 
-- Do not assume that the project code license also covers Quran, translation, Hadith or audio content.
+- This repository currently has no general software license. All rights to the project code are reserved; no permission to reuse, modify or redistribute the code is granted by default.
+- Do not assume that any future project code license would cover Quran, translation, Hadith or audio content.
 - Confirm source-specific permissions before redistributing datasets.
 - Keep downloaded content out of Git unless its redistribution terms explicitly permit it.
 - Never fill missing Surahs or Ayahs with guessed content.
@@ -291,7 +293,7 @@ Please include reproducible steps and relevant test results with bug reports or 
 
   **Read with care. Built for everyday use. 🕌**
 
-  <sub>Open source project · Offline-first · Community contributions welcome</sub>
+  <sub>Version 1.0.0 · Source available · All rights reserved · Offline-first</sub>
 
   <img src="https://capsule-render.vercel.app/api?type=waving&color=0:14b8a6,55:0f766e,100:064e3b&height=110&section=footer" width="100%" alt="" />
 
