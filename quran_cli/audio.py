@@ -72,20 +72,62 @@ def _send_mpv(command):
     finally: client.close()
 
 def _ensure_mpv():
-    if not shutil.which("mpv"): raise AudioError("mpv is required. Install mpv and retry.")
-    if _send_mpv(["get_property","idle-active"]): return
-    path=_runtime_dir()/"mpv-audio.sock"
-    try: path.unlink(missing_ok=True)
-    except OSError: pass
+    if not shutil.which("mpv"):
+        raise AudioError("mpv is required. Install mpv and retry.")
+    if _send_mpv(["get_property", "idle-active"]):
+        return
+
+    runtime = _runtime_dir()
+    path = runtime / "mpv-audio.sock"
+    log_path = runtime / "mpv.log"
     try:
-        subprocess.Popen(["mpv","--no-video","--idle=yes","--force-window=no",f"--input-ipc-server={path}"],
-          stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
-    except OSError as exc: raise AudioError(f"Could not start mpv: {exc}") from exc
-    deadline=time.monotonic()+3
-    while time.monotonic()<deadline:
-        if _send_mpv(["get_property","idle-active"]): return
-        time.sleep(.05)
-    raise AudioError("mpv started but its IPC socket did not become available.")
+        path.unlink(missing_ok=True)
+        log_path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+    # Ignore user mpv.conf and autoloaded scripts. A managed CLI player must
+    # start predictably and expose its IPC socket regardless of desktop config.
+    try:
+        process = subprocess.Popen(
+            [
+                "mpv",
+                "--no-config",
+                "--no-video",
+                "--idle=yes",
+                "--force-window=no",
+                f"--input-ipc-server={path}",
+                f"--log-file={log_path}",
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        raise AudioError(f"Could not start mpv: {exc}") from exc
+
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        if _send_mpv(["get_property", "idle-active"]):
+            return
+        exit_code = process.poll()
+        if exit_code is not None:
+            details = ""
+            try:
+                lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+                details = " " + " | ".join(lines[-8:])
+            except OSError:
+                pass
+            raise AudioError(
+                f"mpv exited during startup (code {exit_code}).{details}"
+            )
+        time.sleep(0.05)
+
+    raise AudioError(
+        "mpv did not expose its IPC socket within 3 seconds. "
+        f"Inspect the log at {log_path}."
+    )
 
 def _play_source(source):
     _ensure_mpv()
