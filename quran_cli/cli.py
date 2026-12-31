@@ -163,13 +163,20 @@ def command_surah_list(args) -> int:
                 s.ayah_count,
                 COUNT(v.id) AS imported_ayahs
             FROM surahs s
-            LEFT JOIN verses v
-                ON v.surah_number = s.surah_number
+            LEFT JOIN (
+                SELECT
+                    CAST(substr(verse_key, 1, instr(verse_key, ':') - 1) AS INTEGER) AS surah_number,
+                    COUNT(DISTINCT verse_key) AS imported_ayahs
+                FROM qf_transliteration_words
+                WHERE verse_key IS NOT NULL AND char_type_name='word'
+                GROUP BY surah_number
+            ) qf ON qf.surah_number = s.surah_number
             GROUP BY
                 s.surah_number,
                 s.name_english,
                 s.revelation_place,
-                s.ayah_count
+                s.ayah_count,
+                qf.imported_ayahs
             ORDER BY s.surah_number
             """
         ).fetchall()
