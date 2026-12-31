@@ -210,7 +210,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Download and install the offline Quran and Hadith datasets."
     )
-    parser.add_argument("--database", default="data/quran.db")
+    from .cli import default_database_path
+\n    parser.add_argument("--database", default=default_database_path())
     parser.add_argument("--timeout", type=float, default=45.0)
     args = parser.parse_args(argv)
     if args.timeout <= 0:
