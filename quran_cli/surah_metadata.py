@@ -43,21 +43,21 @@ SURAHS = [
     {
         "surah_number": 6,
         "name_english": "Al-An'aam",
-        "name_arabic": "الانعام",
+        "name_arabic": "الأنعام",
         "revelation_place": "Meccan",
         "ayah_count": 165
     },
     {
         "surah_number": 7,
         "name_english": "Al-A'raaf",
-        "name_arabic": "الاعراف",
+        "name_arabic": "الأعراف",
         "revelation_place": "Meccan",
         "ayah_count": 206
     },
     {
         "surah_number": 8,
         "name_english": "Al-Anfaal",
-        "name_arabic": "الانفال",
+        "name_arabic": "الأنفال",
         "revelation_place": "Medinan",
         "ayah_count": 75
     },
