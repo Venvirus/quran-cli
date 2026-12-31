@@ -6,79 +6,79 @@ The reader stores Quran text, translations and Hadith in a local SQLite database
 
 Install the package from the repository:
 
-\`\`\`bash
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
-\`\`\`
+```
 
 Start the guided setup:
 
-\`\`\`bash
+```bash
 quran-cli
-\`\`\`
+```
 
 The setup downloads the Tanzil Uthmani Quran, the QuranEnc Chichewa translation and the HadeethEnc English dataset. It asks for confirmation that you have reviewed the applicable provider terms before downloading content. It validates the source data, imports it into the local database and checks SQLite integrity and record counts.
 
 For an explicitly non-interactive setup after reviewing and accepting the provider terms:
 
-\`\`\`bash
+```bash
 quran-cli setup --accept-content-terms
-\`\`\`
+```
 
 ## Reader commands
 
 List all 114 Surahs:
 
-\`\`\`bash
+```bash
 quran-cli ls
-\`\`\`
+```
 
 Read one verse:
 
-\`\`\`bash
+```bash
 quran-cli read 1:1
-\`\`\`
+```
 
 Read one verse with the Chichewa translation:
 
-\`\`\`bash
+```bash
 quran-cli read 1:1 --language nya
-\`\`\`
+```
 
 Read an entire Surah:
 
-\`\`\`bash
+```bash
 quran-cli s 1
-\`\`\`
+```
 
 Search imported Arabic text using SQLite FTS5 syntax:
 
-\`\`\`bash
+```bash
 quran-cli search "الحمد"
 quran-cli search "الله" --limit 10
-\`\`\`
+```
 
 List imported translation editions and search their text:
 
-\`\`\`bash
+```bash
 quran-cli tl
 quran-cli ts "love"
 quran-cli ts "mercy" --language nya --limit 10
-\`\`\`
+```
 
 List Hadith collections and read a Hadith:
 
-\`\`\`bash
+```bash
 quran-cli hadith list
 quran-cli hadith read 1751
-\`\`\`
+```
 
 Use a non-default database by placing the global option before the command:
 
-\`\`\`bash
+```bash
 quran-cli --database /path/to/quran.db ls
-\`\`\`
+```
 
 ## Important behavior
 
