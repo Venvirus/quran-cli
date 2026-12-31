@@ -11,6 +11,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterable, Iterator, Mapping, Any
 
+from .surah_metadata import SURAHS
+
 SCHEMA_VERSION = 4
 DEFAULT_DATABASE = Path("data") / "quran.db"
 
@@ -323,6 +325,7 @@ def initialize_database(database: str | Path = DEFAULT_DATABASE) -> Path | str:
             )
             """
         )
+        upsert_surahs(conn, SURAHS)
     return database if isinstance(database, str) else Path(database)
 
 
