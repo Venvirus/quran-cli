@@ -126,7 +126,7 @@ Start the reader and complete the guided first-run setup:
 quran-cli
 ```
 
-The first run downloads and validates the Uthmanic Hafs v20 Arabic Quran text from QuranEnc, the Chichewa translation from QuranEnc, and the English Hadith dataset from HadeethEnc. It extracts only the permitted `Quran_text.csv` from the Hafs archive and does not install or redistribute the bundled King Fahd Complex fonts. Existing databases retain their original Arabic edition. You will be shown the content providers and asked to confirm that you have reviewed their applicable terms before any content is downloaded. The datasets are stored in your user data directory and are available offline after setup.
+The first run downloads and validates the Uthmanic Hafs v20 Arabic Quran text from QuranEnc, the Chichewa translation from QuranEnc, and the English Hadith dataset from HadeethEnc. It imports the permitted Quran text and does not install or redistribute the bundled King Fahd Complex fonts. Existing databases retain their original Arabic edition. You will be shown the content providers and asked to confirm that you have reviewed their applicable terms before any content is downloaded. The datasets are stored in your user data directory and are available offline after setup.
 
 To run setup explicitly later:
 
