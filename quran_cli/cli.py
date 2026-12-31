@@ -179,19 +179,21 @@ def _print_translation_header(editions) -> None:
     print()
 
 
-def _print_verse(conn, surah: int, ayah: int, text: str, language: str | None = None) -> None:
+def _print_verse(conn, surah: int, ayah: int, text: str, language: str = "nya") -> None:
     print(_paint(f"  {surah}:{ayah}", "\033[38;5;117m", bold=True))
-    print(_paint(_format_latin_transliteration(text, f"{surah}:{ayah}"), "\033[38;5;78m", bold=True))
-    if language:
-        translations = _translation(conn, surah, ayah, language)
-        if not translations:
-            print(_paint(
-                f"[No {language} translation imported for {surah}:{ayah}]",
-                "\033[38;5;244m",
-            ))
-        else:
-            for item in translations:
-                print(_format_translation_text(item["text"], language))
+    print(_paint("Transliteration:", "\033[38;5;78m", bold=True))
+    print(_format_latin_transliteration(text, f"{surah}:{ayah}"))
+    print(_paint("Chichewa:", "\033[38;5;117m", bold=True))
+    translations = _translation(conn, surah, ayah, language)
+    if not translations:
+        label = "Chichewa" if language == "nya" else language
+        print(_paint(
+            f"[No {label} translation imported for {surah}:{ayah}]",
+            "\033[38;5;244m",
+        ))
+    else:
+        for item in translations:
+            print(_format_translation_text(item["text"], language))
     print()
 
 
@@ -313,9 +315,9 @@ def command_read(args) -> int:
             name = info["name_english"] or f"Surah {surah}"
             print(_paint(name, "\033[38;5;220m", bold=True))
             print()
-        if args.language:
-            _print_translation_header(_translation_editions(conn, args.language))
-        _print_verse(conn, surah, ayah, text, args.language)
+        language = args.language or "nya"
+        _print_translation_header(_translation_editions(conn, language))
+        _print_verse(conn, surah, ayah, text, language)
 
     print("Quran data provided by Quran Foundation.")
     return 0
@@ -358,14 +360,14 @@ def command_surah_read(args) -> int:
         print(_paint(f"{place} | {total} Ayahs", "\033[38;5;244m"))
         print("=" * 48)
         print()
-        if args.language:
-            _print_translation_header(_translation_editions(conn, args.language))
+        language = args.language or "nya"
+        _print_translation_header(_translation_editions(conn, language))
         for key in keys:
             _, ayah_text = key["verse_key"].split(":", 1)
             ayah = int(ayah_text)
             text = get_verse_transliteration(conn, args.number, ayah)
             if text:
-                _print_verse(conn, args.number, ayah, text, args.language)
+                _print_verse(conn, args.number, ayah, text, language)
     print("Quran data provided by Quran Foundation.")
     return 0
 
